@@ -217,6 +217,7 @@ Assert-True ($buildFrankenPHP -match 'PHP_EXTENSIONS=.*frampp_opcode') "SPC exte
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/config.m4")) "FRAMPP opcode extension source exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/spc.registry.yml")) "FRAMPP opcode SPC registry exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/package.yml")) "FRAMPP opcode SPC package definition exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/src/FramppOpcode.php")) "FRAMPP opcode SPC package class exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"

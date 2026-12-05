@@ -93,7 +93,7 @@ Assert-True ($phpIni -match '(?m)^expose_php\s*=\s*Off') "Windows php.ini disabl
 Assert-True ($phpIni -match '(?m)^display_errors\s*=\s*Off') "Windows php.ini disables error display"
 Assert-True ($phpIni -match '(?m)^display_startup_errors\s*=\s*Off') "Windows php.ini disables startup error display"
 Assert-True ($phpIni -match '(?m)^user_agent\s*=\s*"Mozilla/5\.0 \(compatible; Application\)"') "Windows php.ini uses a versionless generic User-Agent"
-Assert-True ($phpIni -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}$') "Windows php.ini renders a configurable neutral session name"
+Assert-True ($phpIni -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}\r?$') "Windows php.ini renders a configurable neutral session name"
 $initPs1 = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/init.ps1")
 Assert-True ($initPs1 -match 'extension_dir = "') "Windows init writes an absolute PHP extension_dir"
 Assert-True ($initPs1 -match 'APCu shares modules/frankenphp/ext') "Windows init preserves shared FrankenPHP extension directory"
@@ -110,7 +110,7 @@ Assert-True ($phpIniLinux -notmatch '(?m)^\s*extension\s*=') "php.ini.linux temp
 Assert-True ($phpIniLinux -match '(?m)^expose_php\s*=\s*Off') "Linux php.ini disables expose_php"
 Assert-True ($phpIniLinux -match '(?m)^display_errors\s*=\s*Off') "Linux php.ini disables error display"
 Assert-True ($phpIniLinux -match '(?m)^user_agent\s*=\s*"Mozilla/5\.0 \(compatible; Application\)"') "Linux php.ini uses a versionless generic User-Agent"
-Assert-True ($phpIniLinux -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}$') "Linux php.ini renders a configurable neutral session name"
+Assert-True ($phpIniLinux -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}\r?$') "Linux php.ini renders a configurable neutral session name"
 Assert-True ($phpIniLinux -match 'opcache\.file_cache\s*=\s*"\{\{OPCACHE_FILE_CACHE\}\}"') "Linux php.ini binds OPcache to the runtime cache directory"
 Assert-True ($phpIniLinux -match 'frampp_opcode\.enable\s*=\s*1') "Linux php.ini enables the FRAMPP opcode loader"
 Assert-True ($phpIniLinux -match 'frampp_opcode\.artifact_dir\s*=\s*"var/opcode/artifacts"') "Linux php.ini configures the opcode artifact directory"
@@ -215,6 +215,8 @@ Assert-True ($buildFrankenPHP -match 'sapi: "frankenphp,cli"') "FrankenPHP build
 Assert-True ($buildFrankenPHP -match 'OPCODE_EXT_DIR' -and $buildFrankenPHP -match 'frampp_opcode') "FrankenPHP build includes the FRAMPP opcode extension"
 Assert-True ($buildFrankenPHP -match 'PHP_EXTENSIONS=.*frampp_opcode') "SPC extension list includes frampp_opcode"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/config.m4")) "FRAMPP opcode extension source exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/spc.registry.yml")) "FRAMPP opcode SPC registry exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/package.yml")) "FRAMPP opcode SPC package definition exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"

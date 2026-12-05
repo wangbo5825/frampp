@@ -1,0 +1,8 @@
+ext-frampp_opcode:
+  type: php-extension
+  artifact:
+    metadata:
+      license: MIT
+    source:
+      type: local
+      dirname: .

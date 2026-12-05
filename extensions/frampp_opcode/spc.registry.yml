@@ -1,0 +1,5 @@
+name: frampp-opcode
+
+package:
+  config:
+    - package.yml

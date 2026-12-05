@@ -62,17 +62,17 @@ cd "$WORK/$SRC_NAME"
 # FRAMPP opcode 扩展，使 PHP CLI 与 Web SAPI 使用完全相同的加载器 ABI。
 OPCODE_EXT_DIR="$WORK/$SRC_NAME/frampp_opcode_ext"
 cp -a "$OPCODE_EXT_SOURCE" "$OPCODE_EXT_DIR"
-find "$OPCODE_EXT_DIR" -type f \( -name '*.c' -o -name '*.h' -o -name '*.m4' \) \
+find "$OPCODE_EXT_DIR" -type f \( -name '*.c' -o -name '*.h' -o -name '*.m4' -o -name '*.yml' \) \
     -exec sed -i 's/\r$//' {} +
 awk -v ext="$OPCODE_EXT_DIR" '
     index($0, "custom-local:") && index($0, "frankenphp:") {
-        print "\t\tline=\"  custom-local: [\\\"frankenphp:${CURRENT_DIR}\\\",\\\"frampp_opcode:" ext "\\\"]\""
+        print "\t\tline=\"  custom-local: [\\\"frankenphp:${CURRENT_DIR}\\\",\\\"ext-frampp_opcode:" ext "\\\"]\""
         next
     }
     { print }
 ' build-static.sh > build-static.sh.new
 mv build-static.sh.new build-static.sh
-if ! grep -q 'frampp_opcode:' build-static.sh; then
+if ! grep -q 'ext-frampp_opcode:' build-static.sh; then
     echo "无法把 FRAMPP opcode 扩展加入 static-php-cli 构建清单" >&2
     exit 1
 fi
@@ -89,6 +89,7 @@ sed -i 's/^sapi:.*/sapi: "frankenphp,cli"/' craft.yml
 # PHP 8.6.0 是 PHP 8.6 首个稳定版本；FRAMPP 0.9.0 统一使用该 ABI。
 export PHP_VERSION="${FRAMPP_PHP_VERSION:-8.6.0}"
 export PHP_EXTENSIONS="amqp,apcu,ast,brotli,bz2,calendar,ctype,curl,dba,dom,fileinfo,filter,ftp,gd,gettext,iconv,igbinary,ldap,lz4,mbregex,mbstring,memcached,mysqli,mysqlnd,opcache,openssl,password-argon2,parallel,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,readline,redis,session,shmop,simplexml,sockets,sodium,sqlite3,ssh2,sysvmsg,sysvsem,sysvshm,tidy,tokenizer,xlswriter,xml,xmlreader,xmlwriter,xsl,xz,zip,zlib,yaml,zstd,frampp_opcode"
+export SPC_REGISTRIES="$OPCODE_EXT_DIR/spc.registry.yml"
 
 # static-php-cli v3 使用 LIBC 选择工具链；unset 旧 v2 变量，避免构建链混用。
 export LIBC="${FRAMPP_SPC_LIBC:-musl}"

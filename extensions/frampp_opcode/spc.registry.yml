@@ -5,3 +5,7 @@ package:
     - package.yml
   psr-4:
     FramppOpcode: src
+
+artifact:
+  classes:
+    'FramppOpcode\FramppOpcodeArtifact': src/FramppOpcodeArtifact.php

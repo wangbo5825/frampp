@@ -64,19 +64,6 @@ OPCODE_EXT_DIR="$WORK/$SRC_NAME/frampp_opcode_ext"
 cp -a "$OPCODE_EXT_SOURCE" "$OPCODE_EXT_DIR"
 find "$OPCODE_EXT_DIR" -type f \( -name '*.c' -o -name '*.h' -o -name '*.m4' -o -name '*.yml' \) \
     -exec sed -i 's/\r$//' {} +
-awk -v ext="$OPCODE_EXT_DIR" '
-    index($0, "custom-local:") && index($0, "frankenphp:") {
-        print "\t\tline=\"  custom-local: [\\\"frankenphp:${CURRENT_DIR}\\\",\\\"ext-frampp_opcode:" ext "\\\"]\""
-        next
-    }
-    { print }
-' build-static.sh > build-static.sh.new
-mv build-static.sh.new build-static.sh
-if ! grep -q 'ext-frampp_opcode:' build-static.sh; then
-    echo "无法把 FRAMPP opcode 扩展加入 static-php-cli 构建清单" >&2
-    exit 1
-fi
-
 # PHP 8.6 的 FrankenPHP 1.14 不再提供 `frankenphp php-cli` 子命令；
 # 同时构建独立 CLI SAPI，FRAMPP 才能保留标准 bin/php 命令。
 if ! grep -q '^sapi:' craft.yml; then

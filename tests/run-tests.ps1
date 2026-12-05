@@ -221,6 +221,11 @@ Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/s
 $opcodeConfigM4 = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/config.m4")
 Assert-True ($opcodeConfigM4 -match 'PHP_ARG_ENABLE\(\[frampp-opcode\]') "FRAMPP opcode configure option uses SPC's canonical hyphenated name"
 Assert-True ($opcodeConfigM4 -match 'PHP_NEW_EXTENSION\(\[frampp_opcode\]') "FRAMPP opcode build target keeps the underscore extension name"
+$opcodeRegistry = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/spc.registry.yml")
+Assert-True ($opcodeRegistry -match '(?m)^artifact:\s*$' -and $opcodeRegistry -match 'FramppOpcodeArtifact') "FRAMPP opcode registry loads an artifact hook class"
+$opcodeArtifactClass = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/src/FramppOpcodeArtifact.php")
+Assert-True ($opcodeArtifactClass -match "AfterSourceExtract\('php-src'\)") "FRAMPP opcode artifact class hooks PHP source extraction"
+Assert-True ($opcodeArtifactClass -match 'ext/frampp_opcode') "FRAMPP opcode hook installs the extension into php-src/ext"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"

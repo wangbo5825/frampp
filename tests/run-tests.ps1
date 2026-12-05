@@ -221,6 +221,8 @@ Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/s
 $opcodeConfigM4 = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/config.m4")
 Assert-True ($opcodeConfigM4 -match 'PHP_ARG_ENABLE\(\[frampp-opcode\]') "FRAMPP opcode configure option uses SPC's canonical hyphenated name"
 Assert-True ($opcodeConfigM4 -match 'PHP_NEW_EXTENSION\(\[frampp_opcode\]') "FRAMPP opcode build target keeps the underscore extension name"
+Assert-True ($opcodeConfigM4 -match 'PHP_SETUP_OPENSSL\(\[FRAMPP_OPCODE_SHARED_LIBADD\]\)' -and $opcodeConfigM4 -notmatch 'PHP_SETUP_OPENSSL\([^\n]*AC_MSG_ERROR') "FRAMPP opcode OpenSSL setup does not treat success as an error"
+Assert-True ($opcodeConfigM4 -match 'PHP_ADD_EXTENSION_DEP\(\[frampp_opcode\], \[openssl\]\)') "FRAMPP opcode declares its OpenSSL extension dependency"
 $opcodeRegistry = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/spc.registry.yml")
 Assert-True ($opcodeRegistry -match '(?m)^artifact:\s*$' -and $opcodeRegistry -match 'FramppOpcodeArtifact') "FRAMPP opcode registry loads an artifact hook class"
 $opcodeArtifactClass = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/src/FramppOpcodeArtifact.php")

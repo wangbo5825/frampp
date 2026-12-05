@@ -29,6 +29,14 @@ node_modules/
 .env
 .env.*
 !.env.example
+opcode.key
+
+# opcode 产物与临时构建目录
+*.fpoc
+*.far
+apps/*/var/opcode/
+.tmp-*/
+/dist/wsl-probe.txt
 
 # 打包产物
 build/

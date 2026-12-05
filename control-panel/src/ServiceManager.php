@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Frampp\ControlPanel;
 
+require_once __DIR__ . '/SecurityManager.php';
 require_once __DIR__ . '/AccessManager.php';
 
 /**
@@ -480,6 +481,10 @@ final class ServiceManager
         if (!is_file($exe)) {
             throw new \RuntimeException("缺少 FrankenPHP 可执行文件: $exe");
         }
+        // Apply etc/security.json before every start so header, session and
+        // direct-PHP settings take effect after a normal frampp restart.
+        (new AccessManager($this->config))->renderCaddyfile();
+        $this->renderPhpIni($this->config);
         $args = ['run', '--config', $this->config->etcDir('Caddyfile')];
         return $this->startDetached($exe, $args, $this->config->root, 'frankenphp');
     }
@@ -560,12 +565,30 @@ final class ServiceManager
     /** 按当前模式重生成 php.ini（unix socket 模式下 mysqli/pdo_mysql 默认走 socket） */
     private function renderPhpIni(Config $config): void
     {
+        $security = new SecurityManager($config);
+        if (self::WINDOWS) {
+            // Windows keeps the official FrankenPHP extension list in php.ini.
+            // Merge only runtime-managed settings instead of replacing the file.
+            $security->applyPhpIni($config->etcDir('php.ini'));
+            return;
+        }
+
         $template = self::resolveTemplate($config, 'php.ini.linux.template');
         if (!is_file($template)) {
-            return; // Windows 无 linux 模板，保持原样
+            $security->applyPhpIni($config->etcDir('php.ini'));
+            return;
         }
         $content = (string) file_get_contents($template);
-        $content = str_replace('{{MYSQL_SOCKET}}', (string) ($config->socket('mysql') ?? ''), $content);
+        $replace = [
+            '{{MYSQL_SOCKET}}' => (string) ($config->socket('mysql') ?? ''),
+            '{{SESSION_NAME}}' => $security->config()['sessionName'],
+            '{{OPCACHE_FILE_CACHE}}' => str_replace('\\', '/', $config->varDir('opcache')),
+        ];
+        if (!is_dir($config->varDir('opcache'))) {
+            mkdir($config->varDir('opcache'), 0700, true);
+            @chmod($config->varDir('opcache'), 0700);
+        }
+        $content = str_replace(array_keys($replace), array_values($replace), $content);
         file_put_contents($config->etcDir('php.ini'), $content);
     }
 

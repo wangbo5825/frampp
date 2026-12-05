@@ -12,6 +12,8 @@ include this directory under `share/docs/user/` since v0.8.0 (root `docs/` befor
 - [Docker 镜像使用 / Docker Image Usage](docker.md)
 - [定时任务 / Scheduler](scheduler.md)（Linux 0.8.2+）
 - [安全与指纹 / Security & Fingerprints](security.md)
+- [安全配置指南 / Security Configuration Guide](security-config.md)
+- [opcode 源码防护 / Opcode Protection](opcode.md)（Linux 0.9.0）
 - 快速开始 / Quick Start：安装目录下 `share/docs/README.md`（项目概览 /
   project overview；英文与中文 `README.zh-CN.md`）
 

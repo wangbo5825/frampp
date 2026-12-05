@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "serverHeader": "Caddy",
+  "sessionName": "app_session",
+  "stripPhpHeaders": true,
+  "stripFrameworkHeaders": true,
+  "denyDirectPhp": false,
+  "denyProtectedArtifacts": true
+}

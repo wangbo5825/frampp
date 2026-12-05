@@ -27,7 +27,7 @@ param(
     [string]$StagingDir,
     [string]$ToolsDir,
     [string]$AppVersion,
-    [string]$Channel = "8.5",
+    [string]$Channel = "8.6",
     [string]$Env = "linux-x86_64"
 )
 
@@ -114,6 +114,8 @@ $fingerprintInputs = @(
     (Join-Path $PSScriptRoot "linux/build-frankenphp.sh"),
     (Join-Path $PSScriptRoot "linux/build-frankenphp-musl.sh")
 )
+$fingerprintInputs += Get-ChildItem -LiteralPath (Join-Path $Root "extensions/frampp_opcode") -File |
+    ForEach-Object { $_.FullName }
 $inputHashes = ($fingerprintInputs | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join ':'
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -123,7 +125,7 @@ try {
 } finally {
     $sha.Dispose()
 }
-$fpMarker = Join-Path $fpBinDir ".built-$($config.components.frankenphp.version)-php$($config.components.frankenphp.phpVersion)-musl-spcv3-accessfilter1.2.1-modpins1-scheduler0.2.0-cpu$CpuBaseline-$buildFingerprint"
+$fpMarker = Join-Path $fpBinDir ".built-$($config.components.frankenphp.version)-php$($config.components.frankenphp.phpVersion)-musl-spcv3-accessfilter1.2.1-modpins1-scheduler0.2.0-opcode1-cpu$CpuBaseline-$buildFingerprint"
 if (-not (Test-Path -LiteralPath (Join-Path $fpBinDir "frankenphp")) -or -not (Test-Path -LiteralPath $fpMarker)) {
     Write-Step "编译 FrankenPHP $($config.components.frankenphp.version)（定制: 精简扩展 + Souin + UPX）"
     & bash (Join-Path $PSScriptRoot "linux/build-frankenphp-musl.sh") `

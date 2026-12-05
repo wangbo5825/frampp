@@ -4,7 +4,7 @@
     可选直接发布到 GitHub Releases。
 
 .EXAMPLE
-    pwsh installer/scripts/release.ps1 -Version 0.1.0 -Channel 8.5 -Env windows-x64
+    pwsh installer/scripts/release.ps1 -Version 0.1.0 -Channel 8.6 -Env windows-x64
     pwsh installer/scripts/release.ps1 -Version 0.1.0 -Publish
 #>
 [CmdletBinding()]

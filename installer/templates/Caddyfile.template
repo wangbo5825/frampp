@@ -25,18 +25,16 @@
 (frampp_fingerprint_privacy) {
 	# Remove server/technology signatures from normal and error responses.
 	header {
-		-Server
-		-X-Powered-By
-		-X-Powered-By-PHP
-		-Via
+{{SERVER_HEADER_LINE}}
+{{PHP_HEADER_REMOVALS}}
+{{FRAMEWORK_HEADER_REMOVALS}}
 		defer
 	}
 	handle_errors {
 		header {
-			-Server
-			-X-Powered-By
-			-X-Powered-By-PHP
-			-Via
+{{SERVER_HEADER_LINE}}
+{{PHP_HEADER_REMOVALS}}
+{{FRAMEWORK_HEADER_REMOVALS}}
 		}
 		@not_found expression {http.error.status_code} == 404
 		handle @not_found {
@@ -48,6 +46,8 @@
 		}
 		respond "Request Error" {http.error.status_code}
 	}
+{{PROTECTED_ARTIFACT_BLOCK}}
+{{DIRECT_PHP_BLOCK}}
 }
 
 http://127.0.0.1:8080 {
@@ -57,7 +57,8 @@ http://127.0.0.1:8080 {
 	route {
 		{{ACCESS_IMPORT}}
 		try_files {path} {path}/index.php index.php
-		php
+		@php path *.php
+		php @php
 		file_server
 	}
 	log {
@@ -72,14 +73,16 @@ http://127.0.0.1:8081 {
 	handle_path /panel/* {
 		root * {{CADDY_PANEL_ROOT}}
 		try_files {path} {path}/index.php index.php
-		php
+		@php path *.php
+		php @php
 		file_server
 	}
 	# 平台控制台：服务 / IP 访问控制 / 站点管理
 	handle {
 		root * {{PANEL_ROOT}}
 		try_files {path} {path}/index.php index.php
-		php
+		@php path *.php
+		php @php
 		file_server
 	}
 	log {

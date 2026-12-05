@@ -29,3 +29,4 @@ session.use_strict_mode = 1
 session.use_only_cookies = 1
 session.cookie_httponly = 1
 session.cookie_samesite = Lax
+session.name = {{SESSION_NAME}}

@@ -1,6 +1,6 @@
 # FRAMPP 项目蓝图
 
-> 状态：设计稿 v1.20（2026-11-22，v0.8.5 安全与指纹收敛；PHP 8.5.13 + FrankenPHP 1.13.6；v0.9.0 保留 MySQL 初始化 fail-fast 与静态资源/PHP matcher 修复）
+> 状态：设计稿 v1.22（2026-12-05，v0.9.0：PHP 8.6.0 + FrankenPHP 1.14.1 + Linux opcode 防护）
 > 用途：独立 Codex 项目启动时的实施依据
 > 前置调研：已完成（组件选型、命名、Agent/MCP 定位、生态现状）
 
@@ -61,11 +61,11 @@
 
 - **产品定位**：只解决普通用户"一键安装、开箱即用"问题，**不提供**高级用户的多 PHP 版本并存（Laragon / Herd 式切换）。
 - **发布形态**：类似 XAMPP——按 **FRAMPP 版本 × 组件通道 × 环境** 发布不同的一键安装包：`frampp-setup-<channel>-<version>-<env>.exe`。
-- **通道**：当前仅 `8.5`（FrankenPHP 1.13.6 / PHP 8.5.13 / MariaDB 12.3.2 / Redis 8.10.1）；新增通道需 FrankenPHP 提供对应 Windows 构建并在 `channels.json` / `versions-<channel>.json` 注册。
+- **通道**：当前仅 `8.6`（FrankenPHP 1.14.1 / PHP 8.6.0 / MariaDB 12.3.2 / Redis 8.10.1）；新增通道需 FrankenPHP 提供对应 Windows 构建并在 `channels.json` / `versions-<channel>.json` 注册。
 - **发布管线**：`installer/scripts/release.ps1` 构建各通道、生成 SHA256SUMS、可选直发 GitHub Releases（tag `v<version>`）。流程见 [docs/releases.md](releases.md)。
 - **命名简化（v0.7.0 计划，2026-08-29 记录）**：FRAMPP 与 PHP 大版本保持一致（当前通道 `8.5`），安装包命名自 v0.7.0 起简化为
   `frampp-<version>-<env>.<ext>`（去掉通道段）；版本与 PHP / 组件矩阵的对应关系在 Release note 中说明。
-  `channels.json` 保留通道注册，作为版本清单（`versions-<channel>.json`）的组织方式，不再出现在文件名中。
+  `channels.json` 保留通道注册，当前为 `8.6`，作为版本清单（`versions-<channel>.json`）的组织方式，不再出现在文件名中。
 
 ### 2.6 Linux x86_64 变体决策（v1.3，2026-08-20）
 
@@ -479,6 +479,52 @@
   避免 MySQL 在慢盘 / InnoDB recovery 时被误判失败；正式的可配置超时与协议级
   健康检查仍保留在 v0.9.0 计划。
 
+### 2.22 v0.9.0 统一安全配置（v1.21，2026-12-05）
+
+- **目标**：把分散在 Caddyfile、php.ini、站点生成器和文档中的指纹收敛策略收敛到
+  `etc/security.json`，降低安全配置成本，并让默认站点、控制面板生成站点与 opcode
+  发布使用同一策略。
+- **配置项**：`serverHeader`（默认无版本 `Caddy`，空字符串表示删除）、
+  `sessionName`（默认 `app_session`，避免 `PHPSESSID` 指纹）、
+  `stripPhpHeaders`、`stripFrameworkHeaders`、`denyDirectPhp`、
+  `denyProtectedArtifacts`。
+- **生效路径**：Windows/Linux init 只创建缺失的 `etc/security.json`；控制面板
+  `AccessManager` 渲染 Caddyfile 时应用隐私头与拦截规则；FrankenPHP 启动前同时
+  重生成 Caddyfile / php.ini，因此修改配置后执行 `frampp restart frankenphp` 即可生效。
+- **默认安全值**：对外只显示无版本 `Server: Caddy`；删除 PHP / 框架调试头；使用中性
+  Session Cookie 名；默认拒绝 `.fpoc`、`.far`、`.key` 的 HTTP 下载。直接 `.php`
+  隐藏默认关闭，避免破坏传统应用；启用后仅适合具有 `index.php` 前端控制器的应用。
+- **文档**：新增 `docs/user/security-config.md`，覆盖配置字段、推荐示例、生效方式、
+  `curl` 验证、自定义站点、反向代理边界、opcode 产物和局限。
+- **定位**：这是降低扫描信息量与误报的配置层，不宣称服务器匿名化，也不替代 PHP /
+  FrankenPHP 安全更新、上传白名单、访问控制或 opcode 保护。
+
+### 2.23 v0.9.0 PHP 8.6 与 opcode 防护（v1.22，2026-12-05）
+
+- **运行时**：FRAMPP 版本提升到 **0.9.0**，Windows / Linux / Docker 统一使用
+  **PHP 8.6.0 + FrankenPHP 1.14.1**。FrankenPHP 1.14.1 是安全版本，修复
+  OPcache JIT `getenv()` UAF、动态 document root NUL 字节、worker match 路径
+  规则绕过等问题。Windows APCu 固定为官方 PHP 8.6 TS VS18 构建。
+- **Linux opcode 加载器**：新增 `extensions/frampp_opcode`，静态编入 FrankenPHP
+  和独立 PHP CLI。构建由 static-php-cli `custom-local` 引入，扩展依赖 OPcache
+  并必须在 OPcache 之后初始化。
+- **产物格式**：生成器调用同版本 PHP 的 `opcache_compile_file()` 生成原生
+  OPcache `.bin`，再使用 AES-256-GCM 封装为 `.fpoc`。header 绑定 FRAMPP 版本、
+  PHP 版本、Zend system ID、架构、格式版本、加载器 ABI、源码路径哈希和
+  build ID；不自行维护易变的 `zend_op_array` 序列化格式。
+- **加载模型**：加载器在 `zend_compile_file` 前识别应用目录中的 `.fpoc`，
+  对比源码 mtime / size 后解密到 `var/opcache` 的 OPcache 临时路径，调用
+  OPcache 的 file-cache 反序列化函数加载 op_array，并立即删除临时 `.bin`。
+  源码存在且更新时回退正常编译；源码已替换为 stub 而 opcode 缺失、损坏或
+  ABI 不匹配时 fail closed。
+- **分发**：散装 `.fpoc` 位于 `apps/<app>/var/opcode/artifacts/`；`.far` 使用 ZIP
+  容器打包 manifest、密钥、`.fpoc` 和发布 stub。CLI 提供
+  `frampp protect build|pack|install|verify|status`。
+- **平台边界**：opcode 防护只支持 Linux x86_64 / aarch64；Windows 只升级 PHP
+  8.6 运行时。产物绑定应用绝对路径，移动应用后必须重新编译。
+- **文档**：更新 `docs/0.9.0-plan.md`，新增 `docs/0.9.0-runtime-opcode.md`
+  与 `docs/user/opcode.md`，补充安全配置、安装、验证和 fail-closed 行为说明。
+
 ---
 
 ## 3. 总体架构
@@ -716,3 +762,6 @@ FRAMPP 的“AI 接入层”：把本地环境能力封装成 MCP 工具，供�
     FrankenPHP 1.13.2 安全修复
 15. ✅ v0.8.5：PHP **8.5.13**、FrankenPHP **1.13.6** 安全基线；默认移除
     PHP/服务器技术指纹、关闭错误回显、使用通用错误页与 User-Agent
+16. 🚧 v0.9.0：PHP **8.6.0**、FrankenPHP **1.14.1** 安全基线；Linux
+    x86_64/aarch64 增加加密 OPcache `.fpoc` / `.far` 源码防护，详见
+    `docs/0.9.0-plan.md` 与 `docs/user/opcode.md`

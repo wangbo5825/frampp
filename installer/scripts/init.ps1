@@ -259,7 +259,67 @@ function Fill-Template([string]$TemplatePath, [hashtable]$Values, [string]$OutPa
     [System.IO.File]::WriteAllText($OutPath, $content, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+function Get-SecurityBoolean($Config, [string]$Name, [bool]$Default) {
+    $property = $Config.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $Default }
+    $value = $property.Value
+    if ($value -is [bool]) { return $value }
+    if ($value -eq 0 -or $value -eq 1) { return [bool]$value }
+    $normalized = ([string]$value).Trim().ToLowerInvariant()
+    if ($normalized -in @("1", "true", "yes", "on")) { return $true }
+    if ($normalized -in @("0", "false", "no", "off")) { return $false }
+    throw "security.json: $Name must be a boolean / 必须是布尔值"
+}
+
 $templatesDir = Join-Path $Root "installer\templates"
+$securityTemplate = Join-Path $templatesDir "security.json.template"
+$securityConfigPath = Join-Path $RuntimeDir "etc\security.json"
+if (-not (Test-Path -LiteralPath $securityConfigPath)) {
+    Copy-Item -LiteralPath $securityTemplate -Destination $securityConfigPath
+    Write-Step "Security config generated: $securityConfigPath"
+}
+try {
+    $security = Get-Content -Raw -LiteralPath $securityConfigPath | ConvertFrom-Json
+} catch {
+    throw "Invalid security config / 安全配置无效: $securityConfigPath ($($_.Exception.Message))"
+}
+$securitySchema = if ($null -eq $security.schema) { 1 } else { [int]$security.schema }
+if ($securitySchema -ne 1) {
+    throw "Unsupported security config schema / 不支持的安全配置版本: $securitySchema"
+}
+$serverHeader = if ($null -eq $security.serverHeader) { "Caddy" } else { ([string]$security.serverHeader).Trim() }
+if ($serverHeader.Length -gt 64 -or $serverHeader -match '[\r\n"\\]') {
+    throw "security.json: serverHeader contains unsafe characters / 包含不安全字符"
+}
+$sessionName = if ($null -eq $security.sessionName) { "app_session" } else { ([string]$security.sessionName).Trim() }
+if ($sessionName -notmatch '^[A-Za-z][A-Za-z0-9_-]{0,63}$') {
+    throw "security.json: sessionName is invalid / 会话 Cookie 名无效"
+}
+$stripPhpHeaders = Get-SecurityBoolean $security "stripPhpHeaders" $true
+$stripFrameworkHeaders = Get-SecurityBoolean $security "stripFrameworkHeaders" $true
+$denyDirectPhp = Get-SecurityBoolean $security "denyDirectPhp" $false
+$denyProtectedArtifacts = Get-SecurityBoolean $security "denyProtectedArtifacts" $true
+
+$securityIndent = "`t`t"
+$serverHeaderLine = if ($serverHeader -eq "") {
+    "$securityIndent-Server"
+} else {
+    "${securityIndent}Server `"$serverHeader`""
+}
+$phpHeaderRemovals = if ($stripPhpHeaders) {
+    "$securityIndent-X-Powered-By`n$securityIndent-X-Powered-By-PHP`n$securityIndent-Via"
+} else { "" }
+$frameworkHeaderRemovals = if ($stripFrameworkHeaders) {
+    "$securityIndent-X-Runtime`n$securityIndent-X-Debug-Token`n$securityIndent-X-Debug-Token-Link`n" +
+    "$securityIndent-X-AspNet-Version`n$securityIndent-X-AspNetMvc-Version`n$securityIndent-X-Generator"
+} else { "" }
+$directPhpBlock = if ($denyDirectPhp) {
+    "`t@frampp_direct_php path *.php`n`thandle @frampp_direct_php {`n`t`trespond `"Not Found`" 404`n`t}"
+} else { "" }
+$protectedArtifactBlock = if ($denyProtectedArtifacts) {
+    "`t@frampp_protected_artifacts path *.fpoc *.far *.key`n" +
+    "`thandle @frampp_protected_artifacts {`n`t`trespond `"Not Found`" 404`n`t}"
+} else { "" }
 
 $phpIni = Join-Path $RuntimeDir "etc\php.ini"
 if (-not (Test-Path -LiteralPath $phpIni)) {
@@ -283,6 +343,7 @@ $securityPhpIni = [ordered]@{
     'session.use_only_cookies' = '1'
     'session.cookie_httponly' = '1'
     'session.cookie_samesite' = 'Lax'
+    'session.name' = $sessionName
 }
 foreach ($key in $securityPhpIni.Keys) {
     $pattern = '(?mi)^[ \t]*' + [regex]::Escape($key) + '[ \t]*=[^\r\n]*(?:\r?\n|$)'
@@ -349,6 +410,12 @@ Fill-Template (Join-Path $templatesDir "Caddyfile.template") @{
     ACCESS_IMPORT     = "# access-filter disabled"
     SCHEDULER_IMPORT  = "# pogo_scheduler is available in the Linux custom build only / 仅 Linux 定制构建支持"
     ADMIN_ADDR        = "127.0.0.1:2019"
+    SERVER_HEADER_LINE = $serverHeaderLine
+    PHP_HEADER_REMOVALS = $phpHeaderRemovals
+    FRAMEWORK_HEADER_REMOVALS = $frameworkHeaderRemovals
+    DIRECT_PHP_BLOCK = $directPhpBlock
+    PROTECTED_ARTIFACT_BLOCK = $protectedArtifactBlock
+    SESSION_NAME = $sessionName
 } $globalCaddy
 $caddyMain = "# Assembled by FRAMPP / caddy-panel (global + caddy.d)`n`n" +
     [System.IO.File]::ReadAllText($globalCaddy, [System.Text.Encoding]::UTF8) +

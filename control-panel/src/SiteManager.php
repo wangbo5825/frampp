@@ -113,12 +113,17 @@ final class SiteManager
             $lines[] = '    root * ' . $root;
         }
         if ($type === 'php') {
-            $lines[] = '    php';
+            $lines[] = '    route {';
+            $lines[] = '        try_files {path} {path}/index.php index.php';
+            $lines[] = '        @php path *.php';
+            $lines[] = '        php @php';
+            $lines[] = '        file_server';
+            $lines[] = '    }';
         }
         $lines[] = '    encode zstd gzip';
         if ($type === 'proxy') {
             $lines[] = '    reverse_proxy ' . $target;
-        } else {
+        } elseif ($type === 'static') {
             $lines[] = '    file_server';
         }
         $lines[] = '    log {';

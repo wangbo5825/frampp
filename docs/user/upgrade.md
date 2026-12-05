@@ -13,13 +13,13 @@
 ### Linux（x86_64 / aarch64）
 
 ```bash
-chmod +x frampp-0.8.5-linux-x86_64.run
-./frampp-0.8.5-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
-./frampp-0.8.5-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
+chmod +x frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
 
-# arm64（aarch64）主机使用 frampp-0.8.5-linux-aarch64.run（glibc ≥ 2.28）
-chmod +x frampp-0.8.5-linux-aarch64.run
-./frampp-0.8.5-linux-aarch64.run --prefix /opt/frampp
+# arm64（aarch64）主机使用 frampp-0.9.0-linux-aarch64.run（glibc ≥ 2.28）
+chmod +x frampp-0.9.0-linux-aarch64.run
+./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
 ```
 
 单文件安装器会自动校验完整性、解压并执行 `bin/frampp init`
@@ -117,6 +117,18 @@ The single-file installer verifies integrity, extracts, runs `init.sh` (configs,
 > remains compatible. Data, secrets and configuration formats are unchanged;
 > stop services, install over the existing directory, then run
 > `bin/frampp restart all`.
+>
+> **0.8.5 → 0.9.0（PHP 8.6 / FrankenPHP 1.14.1 / opcode 防护）**：运行时升级到
+> PHP 8.6.0 与 FrankenPHP 1.14.1，包含 FrankenPHP 安全修复。Linux 新增
+> `frampp protect build|pack|install|verify`，使用精确绑定 FRAMPP/PHP/架构的
+> 加密 OPcache 产物，并保留源码回退便于开发测试。Windows 可使用新的 PHP 8.6
+> 运行时，但 opcode 防护仅支持 Linux。
+>
+> **0.8.5 → 0.9.0 (PHP 8.6 / FrankenPHP 1.14.1 / opcode protection)**: PHP is
+> upgraded to 8.6.0 and FrankenPHP to 1.14.1 with upstream security fixes.
+> Linux adds encrypted, runtime-bound OPcache artifacts with source fallback
+> for development. Windows receives the PHP 8.6 runtime; opcode protection is
+> Linux-only.
 >
 > **0.8.4 → 0.8.5（安全与指纹收敛）**：PHP 升级到 8.5.13，FrankenPHP 升级到
 > 1.13.6；默认关闭 PHP 错误回显、异常参数暴露，并移除技术响应头与错误页签名。

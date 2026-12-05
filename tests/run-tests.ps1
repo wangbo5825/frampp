@@ -38,8 +38,8 @@ function Test-VersionsFile([string]$Path, [string]$Platform) {
     Assert-True ($config.schema -eq 1) "$label schema = 1"
     Assert-True ($config.platform -eq $Platform) "$label declares platform"
     Assert-True ([string]$config.channel -ne "") "$label declares channel"
-    Assert-True ($config.components.frankenphp.version -eq "1.13.6") "$label uses FrankenPHP 1.13.6"
-    Assert-True ($config.components.frankenphp.phpVersion -eq "8.5.13") "$label pins PHP 8.5.13"
+    Assert-True ($config.components.frankenphp.version -eq "1.14.1") "$label uses FrankenPHP 1.14.1"
+    Assert-True ($config.components.frankenphp.phpVersion -eq "8.6.0") "$label pins PHP 8.6.0"
 
     $required = @("name", "version", "url", "sha256", "cacheFile", "kind", "installDir")
     foreach ($prop in $config.components.PSObject.Properties) {
@@ -79,10 +79,10 @@ Test-VersionsFile (Join-Path $Root "installer/config/versions-linux-aarch64.json
 
 # 2. 通道注册
 $channels = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/config/channels.json") | ConvertFrom-Json
-$envs = @($channels.channels | Where-Object { $_.id -eq "8.5" } | ForEach-Object { $_.envs })
-Assert-True ($envs -contains "windows-x64") "channel 8.5 supports windows-x64"
-Assert-True ($envs -contains "linux-x86_64") "channel 8.5 supports linux-x86_64"
-Assert-True ($envs -contains "linux-aarch64") "channel 8.5 supports linux-aarch64"
+$envs = @($channels.channels | Where-Object { $_.id -eq "8.6" } | ForEach-Object { $_.envs })
+Assert-True ($envs -contains "windows-x64") "channel 8.6 supports windows-x64"
+Assert-True ($envs -contains "linux-x86_64") "channel 8.6 supports linux-x86_64"
+Assert-True ($envs -contains "linux-aarch64") "channel 8.6 supports linux-aarch64"
 
 # 3. 配置模板
 $tpl = Join-Path $Root "installer/templates"
@@ -93,9 +93,11 @@ Assert-True ($phpIni -match '(?m)^expose_php\s*=\s*Off') "Windows php.ini disabl
 Assert-True ($phpIni -match '(?m)^display_errors\s*=\s*Off') "Windows php.ini disables error display"
 Assert-True ($phpIni -match '(?m)^display_startup_errors\s*=\s*Off') "Windows php.ini disables startup error display"
 Assert-True ($phpIni -match '(?m)^user_agent\s*=\s*"Mozilla/5\.0 \(compatible; Application\)"') "Windows php.ini uses a versionless generic User-Agent"
+Assert-True ($phpIni -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}$') "Windows php.ini renders a configurable neutral session name"
 $initPs1 = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/init.ps1")
 Assert-True ($initPs1 -match 'extension_dir = "') "Windows init writes an absolute PHP extension_dir"
 Assert-True ($initPs1 -match 'APCu shares modules/frankenphp/ext') "Windows init preserves shared FrankenPHP extension directory"
+Assert-True ($initPs1 -match 'security\.json') "Windows init creates and loads security.json"
 $serviceManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/ServiceManager.php")
 Assert-True ($serviceManager -match 'DB_READY_TIMEOUT_MS\s*=\s*60000') "database startup wait uses the temporary 60s timeout"
 Assert-True ($serviceManager -match 'READY_TIMEOUT_MS\s*=\s*10000') "non-database startup wait remains at 10s"
@@ -108,6 +110,19 @@ Assert-True ($phpIniLinux -notmatch '(?m)^\s*extension\s*=') "php.ini.linux temp
 Assert-True ($phpIniLinux -match '(?m)^expose_php\s*=\s*Off') "Linux php.ini disables expose_php"
 Assert-True ($phpIniLinux -match '(?m)^display_errors\s*=\s*Off') "Linux php.ini disables error display"
 Assert-True ($phpIniLinux -match '(?m)^user_agent\s*=\s*"Mozilla/5\.0 \(compatible; Application\)"') "Linux php.ini uses a versionless generic User-Agent"
+Assert-True ($phpIniLinux -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}$') "Linux php.ini renders a configurable neutral session name"
+Assert-True ($phpIniLinux -match 'opcache\.file_cache\s*=\s*"\{\{OPCACHE_FILE_CACHE\}\}"') "Linux php.ini binds OPcache to the runtime cache directory"
+Assert-True ($phpIniLinux -match 'frampp_opcode\.enable\s*=\s*1') "Linux php.ini enables the FRAMPP opcode loader"
+Assert-True ($phpIniLinux -match 'frampp_opcode\.artifact_dir\s*=\s*"var/opcode/artifacts"') "Linux php.ini configures the opcode artifact directory"
+
+$securityTemplatePath = Join-Path $tpl "security.json.template"
+Assert-True (Test-Path -LiteralPath $securityTemplatePath) "security.json template exists"
+$securityTemplate = Get-Content -Raw -LiteralPath $securityTemplatePath | ConvertFrom-Json
+Assert-True ($securityTemplate.serverHeader -eq "Caddy") "security defaults to a versionless Caddy header"
+Assert-True ($securityTemplate.sessionName -eq "app_session") "security defaults to a neutral session cookie"
+Assert-True ($securityTemplate.denyProtectedArtifacts) "security hides protected opcode artifacts by default"
+$securityManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/SecurityManager.php")
+Assert-True ($securityManager -match 'serverHeader' -and $securityManager -match 'denyDirectPhp') "SecurityManager validates configurable security settings"
 
 $redisConf = Get-Content -Raw -LiteralPath (Join-Path $tpl "redis.conf.template")
 Assert-True ($redisConf -match 'bind 127\.0\.0\.1') "redis.conf binds loopback only"
@@ -115,7 +130,7 @@ Assert-True ($redisConf -match 'requirepass \{\{REDIS_PASSWORD\}\}') "redis.conf
 
 $caddy = Get-Content -Raw -LiteralPath (Join-Path $tpl "Caddyfile.template")
 Assert-True ($caddy -match 'try_files \{path\} \{path\}/index\.php index\.php') "Caddyfile has try_files index rewrite"
-Assert-True ($caddy -match '\n\s*php\s*\n') "Caddyfile uses php handler"
+Assert-True ($caddy -match '@php path \*\.php' -and $caddy -match 'php @php') "Caddyfile scopes php handling to PHP files"
 Assert-True ($caddy -match '\n\s*file_server\s*\n') "Caddyfile uses file_server"
 Assert-True ($caddy -match '127\.0\.0\.1:8081') "Caddyfile exposes panel on 8081"
 Assert-True ($caddy -match '\{\{ACCESS_IMPORT\}\}') "Caddyfile template has access-filter import placeholder"
@@ -123,7 +138,8 @@ Assert-True ($caddy -match '\{\{CADDY_PANEL_ROOT\}\}') "Caddyfile template has c
 Assert-True ($caddy -match 'handle_path /panel/') "Caddyfile template routes /panel to caddy-panel"
 Assert-True ($caddy -match '\{\{SCHEDULER_IMPORT\}\}') "Caddyfile template has pogo_scheduler import placeholder"
 Assert-True ($caddy -match '\(frampp_fingerprint_privacy\)') "Caddyfile defines the fingerprint privacy snippet"
-Assert-True ($caddy -match '(?m)^\s*-Server\s*$' -and $caddy -match '(?m)^\s*-X-Powered-By\s*$') "Caddyfile strips server and PHP signature headers"
+Assert-True ($caddy -match '\{\{SERVER_HEADER_LINE\}\}' -and $caddy -match '\{\{PHP_HEADER_REMOVALS\}\}') "Caddyfile renders configurable server and PHP headers"
+Assert-True ($caddy -match '\{\{DIRECT_PHP_BLOCK\}\}' -and $caddy -match '\{\{PROTECTED_ARTIFACT_BLOCK\}\}') "Caddyfile renders direct PHP and protected artifact policy"
 Assert-True ($caddy -match 'handle_errors') "Caddyfile defines generic privacy-preserving error responses"
 $defaultIndex = Get-Content -Raw -LiteralPath (Join-Path $tpl "htdocs/index.php")
 Assert-True ($defaultIndex -notmatch 'PHP_VERSION') "Default landing page does not expose the PHP version"
@@ -132,6 +148,7 @@ Assert-True ($projectIndex -notmatch 'PHP_VERSION') "Generated project template 
 Assert-True ($initPs1 -match 'zend\.exception_ignore_args' -and $initPs1 -match 'session\.use_strict_mode') "Windows init migrates existing php.ini to the privacy baseline"
 $controlSiteManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/SiteManager.php")
 Assert-True ($controlSiteManager -match 'import frampp_fingerprint_privacy') "Control-panel generated sites import the fingerprint privacy snippet"
+Assert-True ($controlSiteManager -match '@php path \*\.php' -and $controlSiteManager -match 'php @php') "Control-panel generated PHP sites use an explicit PHP matcher"
 $controlAdminClient = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/CaddyAdminClient.php")
 Assert-True ($controlAdminClient -match "user_agent.*Mozilla/5\.0 \(compatible; Application\)") "Control-panel streams use the versionless generic User-Agent"
 $panelSiteManager = Get-Content -Raw -LiteralPath (Join-Path $Root "caddy-panel/src/php/SiteManager.php")
@@ -186,7 +203,7 @@ Assert-True ($buildLinux -match 'buildFingerprint') "build-linux-package.ps1 fin
 Assert-True ($buildLinux -match 'scheduler0\.2\.0') "build-linux-package.ps1 marker identifies scheduler 0.2.0"
 Assert-True ($buildLinux -match 'build-info\.txt') "build-linux-package.ps1 stages FrankenPHP build metadata"
 $buildFrankenPHP = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp.sh")
-Assert-True ($buildFrankenPHP -match 'FRAMPP_PHP_VERSION:-8\.5\.13') "FrankenPHP build pins PHP 8.5.13"
+Assert-True ($buildFrankenPHP -match 'FRAMPP_PHP_VERSION:-8\.6\.0') "FrankenPHP build pins PHP 8.6.0"
 Assert-True ($buildFrankenPHP -match 'static-php-cli v3') "FrankenPHP build documents SPC v3"
 Assert-True ($buildFrankenPHP -match 'export LIBC=') "FrankenPHP build uses SPC v3 LIBC"
 Assert-True ($buildFrankenPHP -match 'SPC_TARGET="x86_64-linux-musl"') "FrankenPHP build pins the x86_64 musl target"
@@ -195,14 +212,20 @@ Assert-True ($buildFrankenPHP -match '2c8552504066cd276b704b7e6cc357405ef1b84b')
 Assert-True ($buildFrankenPHP -match 'export XCADDY_ARGS=') "FrankenPHP build uses SPC v3 XCADDY_ARGS"
 Assert-True ($buildFrankenPHP -match 'FRAMPP_COMPRESS:-0') "FrankenPHP build makes UPX compression opt-in"
 Assert-True ($buildFrankenPHP -match 'sapi: "frankenphp,cli"') "FrankenPHP build also creates a standalone PHP CLI"
+Assert-True ($buildFrankenPHP -match 'OPCODE_EXT_DIR' -and $buildFrankenPHP -match 'frampp_opcode') "FrankenPHP build includes the FRAMPP opcode extension"
+Assert-True ($buildFrankenPHP -match 'PHP_EXTENSIONS=.*frampp_opcode') "SPC extension list includes frampp_opcode"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "extensions/frampp_opcode/config.m4")) "FRAMPP opcode extension source exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"
 $phpWrapper = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/runtime/bin/php")
 Assert-True ($phpWrapper -match 'modules/frankenphp/php') "Linux bin/php uses standalone PHP CLI"
 Assert-True ($setupIss -match 'modules\\frankenphp\\php\.exe') "Windows installer runs control panel through standalone php.exe"
 $smokeLinux = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/smoke-test.sh")
-Assert-True ($smokeLinux -match 'PHP_FULL.*!=.*8\.5\.13' -or $smokeLinux -match '8\.5\.13') "Linux smoke test asserts PHP 8.5.13"
-Assert-True ($smokeLinux -match 'FRANKENPHP_VERSION_UNSAFE') "Linux smoke test asserts FrankenPHP security version"
+Assert-True ($smokeLinux -match 'PHP_FULL.*!=.*8\.6\.0' -or $smokeLinux -match '8\.6\.0') "Linux smoke test asserts PHP 8.6.0"
+Assert-True ($smokeLinux -match 'FRANKENPHP_VERSION_UNSAFE' -and $smokeLinux -match '1\.14\.1') "Linux smoke test asserts FrankenPHP 1.14.1"
+Assert-True ($smokeLinux -match 'OPCODE_LOADER_NOT_LOADED' -and $smokeLinux -match 'frampp_opcode_status') "Linux smoke test verifies the opcode loader"
+Assert-True ($smokeLinux -match 'OPCODE_EXECUTION_OK' -and $smokeLinux -match 'protect build') "Linux smoke test executes an opcode-only stub"
 Assert-True ($smokeLinux -match 'PT_INTERP / DT_NEEDED') "Linux smoke test accepts static-PIE and checks ELF dependencies"
 Assert-True ($smokeLinux -match 'qemu-x86_64 -cpu SandyBridge') "Linux smoke test runs under a Sandy Bridge CPU model"
 Assert-True ($smokeLinux -match 'SCHEDULER_MULTI_JOB_OK') "Linux smoke test verifies independent scheduler jobs"
@@ -213,12 +236,17 @@ $linuxInit = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/l
 Assert-True ($linuxInit -match 'pogo_scheduler v0\.2\.0') "Linux init documents scheduler 0.2.0"
 Assert-True ($linuxInit -match 'job heartbeat' -and $linuxInit -match 'job nightly') "Linux scheduler template provides multiple jobs"
 Assert-True ($linuxInit -match '"scheduler": "0\.2\.0"') "Linux runtime manifest records scheduler 0.2.0"
+Assert-True ($linuxInit -match '"opcode": "0\.1\.0"') "Linux runtime manifest records opcode loader 0.1.0"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "installer/config/channels.json")) "channels.json exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/releases.md")) "docs/releases.md exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/README.md")) "docs/user/README.md exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/upgrade.md")) "docs/user/upgrade.md exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/docker.md")) "docs/user/docker.md exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/security.md")) "docs/user/security.md exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/security-config.md")) "docs/user/security-config.md exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/user/opcode.md")) "docs/user/opcode.md exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/0.9.0-plan.md")) "docs/0.9.0-plan.md exists"
+Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/0.9.0-runtime-opcode.md")) "docs/0.9.0-runtime-opcode.md exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docs/blueprint.md")) "docs/blueprint.md exists"
 Assert-True ($setupIss -match 'docs\\user') "setup.iss ships docs/user only"
 Assert-True ($buildLinux -match 'docs/user') "build-linux-package.ps1 ships docs/user only"
@@ -251,6 +279,27 @@ if ($php) {
         mariadb_root_password = "x"
         redis_password = "y"
     }
+    Write-JsonNoBom (Join-Path $tmp "etc/security.json") @{
+        schema = 1
+        serverHeader = "Caddy"
+        sessionName = "app_test_session"
+        stripPhpHeaders = $true
+        stripFrameworkHeaders = $true
+        denyDirectPhp = $true
+        denyProtectedArtifacts = $true
+    }
+
+    $renderCode = "require '" + (Join-Path $Root "control-panel/src/Config.php").Replace("\", "/") + "'; " +
+        "require '" + (Join-Path $Root "control-panel/src/AccessManager.php").Replace("\", "/") + "'; " +
+        "`$c=Frampp\ControlPanel\Config::discover(`$argv[1]); " +
+        "(new Frampp\ControlPanel\AccessManager(`$c))->renderCaddyfile();"
+    & php -r $renderCode $tmp | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "security config renders Caddyfile"
+    $renderedCaddy = Get-Content -Raw -LiteralPath (Join-Path $tmp "etc/Caddyfile")
+    Assert-True ($renderedCaddy -match 'Server "Caddy"') "security config writes the versionless Caddy header"
+    Assert-True ($renderedCaddy -match '@frampp_direct_php path \*\.php') "security config can deny direct PHP paths"
+    Assert-True ($renderedCaddy -match '@frampp_protected_artifacts path \*\.fpoc \*\.far \*\.key') "security config blocks protected artifact downloads"
+    Assert-True ($renderedCaddy -notmatch '\{\{[A-Z_]+\}\}') "all security placeholders are rendered"
 
     $cli = Join-Path $Root "control-panel/bin/frampp"
     $out = & php $cli status --json --home $tmp 2>&1 | Out-String

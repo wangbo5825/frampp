@@ -17,7 +17,7 @@
 param(
     [string]$Root,
     [string]$AppVersion,
-    [string]$Channel = "8.5",
+    [string]$Channel = "8.6",
     [string]$Env = "linux-x86_64",
     [string]$ImageName = "frampp",
     [string]$Registry = "",

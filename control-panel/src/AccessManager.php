@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Frampp\ControlPanel;
 
 require_once __DIR__ . '/CaddyAdminClient.php';
+require_once __DIR__ . '/SecurityManager.php';
 
 /**
  * IP 访问控制：管理 etc/access.json 与 etc/access-filter.rules，
@@ -179,6 +180,7 @@ final class AccessManager
             '{{SCHEDULER_IMPORT}}'  => $schedulerImport,
             '{{ADMIN_ADDR}}'        => $this->caddyAdminAddr(),
         ];
+        $replace = array_merge($replace, (new SecurityManager($this->config))->templateValues());
         $content = str_replace(array_keys($replace), array_values($replace), $content);
 
         // v0.8.0：渲染结果写入 etc/global.caddy；主 Caddyfile 组装 = global + import caddy.d，

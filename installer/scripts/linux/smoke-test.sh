@@ -46,10 +46,18 @@ echo "=== version ==="
 ./bin/frampp version || true
 PHP_FULL="$(./modules/frankenphp/php -r 'echo PHP_VERSION;' 2>/dev/null || true)"
 echo "PHP_VERSION=$PHP_FULL"
-if [[ "$PHP_FULL" != "8.5.13" ]]; then
-  echo "PHP_VERSION_UNSAFE ($PHP_FULL != 8.5.13)"; exit 1
+if [[ "$PHP_FULL" != "8.6.0" ]]; then
+  echo "PHP_VERSION_UNSAFE ($PHP_FULL != 8.6.0)"; exit 1
 fi
 echo "PHP_VERSION_OK $PHP_FULL"
+
+if ! ./modules/frankenphp/php -r 'exit(function_exists("frampp_opcode_status") ? 0 : 1);'; then
+  echo "OPCODE_LOADER_NOT_LOADED"; exit 1
+fi
+if ! ./modules/frankenphp/php -r '$s=frampp_opcode_status(); exit(($s["cache_dir"] ?? "") === ini_get("opcache.file_cache") ? 0 : 1);'; then
+  echo "OPCODE_CACHE_DIR_MISMATCH"; exit 1
+fi
+echo "OPCODE_LOADER_OK"
 if ! PHPRC="$PWD/etc/php.ini" ./modules/frankenphp/php -r '
     $expected = "Mozilla/5.0 (compatible; Application)";
     $enabled = static fn (string $key): bool => filter_var(ini_get($key), FILTER_VALIDATE_BOOLEAN);
@@ -68,8 +76,8 @@ echo "PHP_FINGERPRINT_CONFIG_OK"
 FP_FULL="$(./modules/frankenphp/frankenphp version 2>&1 || true)"
 echo "$FP_FULL"
 FP_VER="$(printf '%s\n' "$FP_FULL" | sed -n 's/.*FrankenPHP v\([0-9][0-9.]*\).*/\1/p' | head -n1)"
-if [[ -z "$FP_VER" ]] || [ "$(printf '%s\n%s\n' "1.13.6" "$FP_VER" | sort -V | head -n1)" != "1.13.6" ]; then
-  echo "FRANKENPHP_VERSION_UNSAFE ($FP_VER < 1.13.6)"; exit 1
+if [[ -z "$FP_VER" ]] || [ "$(printf '%s\n%s\n' "1.14.1" "$FP_VER" | sort -V | head -n1)" != "1.14.1" ]; then
+  echo "FRANKENPHP_VERSION_UNSAFE ($FP_VER < 1.14.1)"; exit 1
 fi
 echo "FRANKENPHP_VERSION_OK $FP_VER"
 echo "=== root master command (LAMPP-style symlink) ==="
@@ -130,15 +138,45 @@ echo "PANEL_OK"
 assert_private_headers() {
   local url="$1"
   local headers
+  local server_line
   headers="$(curl -sS -D - -o /dev/null --max-time 15 "$url" || true)"
-  if printf '%s\n' "$headers" | grep -Eiq '^(Server|X-Powered-By|X-Powered-By-PHP|Via):'; then
+  server_line="$(printf '%s\n' "$headers" | grep -Ei '^Server:' || true)"
+  if [ -n "$server_line" ] && ! printf '%s\n' "$server_line" | grep -Eiq '^Server:[[:space:]]*Caddy\r?$'; then
+    echo "HTTP_SERVER_HEADER_NOT_NEUTRAL url=$url"
+    printf '%s\n' "$server_line"
+    exit 1
+  fi
+  if printf '%s\n' "$headers" | grep -Eiq '^(X-Powered-By|X-Powered-By-PHP|Via):'; then
     echo "HTTP_FINGERPRINT_HEADER_LEAK url=$url"
-    printf '%s\n' "$headers" | grep -Ei '^(Server|X-Powered-By|X-Powered-By-PHP|Via):' || true
+    printf '%s\n' "$headers" | grep -Ei '^(X-Powered-By|X-Powered-By-PHP|Via):' || true
     exit 1
   fi
 }
 assert_private_headers http://127.0.0.1:8080/
 assert_private_headers http://127.0.0.1:8081/
+
+# Encrypted opcode: build one file, replace the source with a stub, then verify
+# that the Web SAPI executes the authenticated bytecode.
+cat > apps/default/htdocs/opcode-smoke.php <<'PHP'
+<?php echo 'OPCODE_SMOKE_OK';
+PHP
+./bin/frampp protect build --app default --path htdocs/opcode-smoke.php >/dev/null
+OPCODE_MTIME="$(stat -c %Y apps/default/htdocs/opcode-smoke.php)"
+printf '<?php /* FRAMPP-OPC-STUB */\n' > apps/default/htdocs/opcode-smoke.php
+touch -d "@$OPCODE_MTIME" apps/default/htdocs/opcode-smoke.php
+./bin/frampp restart frankenphp >/dev/null
+OPCODE_BODY="$(curl -sS --max-time 15 http://127.0.0.1:8080/opcode-smoke.php || true)"
+if [ "$OPCODE_BODY" != "OPCODE_SMOKE_OK" ]; then
+  echo "OPCODE_EXECUTION_FAILED body=$OPCODE_BODY"; exit 1
+fi
+rm -f \
+  apps/default/htdocs/opcode-smoke.php \
+  apps/default/var/opcode/artifacts/htdocs/opcode-smoke.php.fpoc \
+  apps/default/var/opcode/manifest.json \
+  apps/default/var/opcode/opcode.key
+./bin/frampp restart frankenphp >/dev/null
+echo "OPCODE_EXECUTION_OK"
+
 SITE_BODY="$(curl -sS --max-time 15 http://127.0.0.1:8080/ || true)"
 if printf '%s' "$SITE_BODY" | grep -Eqi 'PHP[ /]8\.[0-9]+\.[0-9]+'; then
   echo "SITE_PHP_VERSION_LEAK"; exit 1
@@ -298,7 +336,11 @@ CADDY
 ./bin/frampp restart frankenphp
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/18090) 2>/dev/null && break; sleep 1; done
 ERROR_HEADERS="$(curl -sS -D - -o var/generic-error.body --max-time 15 http://127.0.0.1:18090/ || true)"
-if printf '%s\n' "$ERROR_HEADERS" | grep -Eiq '^(Server|X-Powered-By|X-Powered-By-PHP|Via):'; then
+ERROR_SERVER="$(printf '%s\n' "$ERROR_HEADERS" | grep -Ei '^Server:' || true)"
+if [ -n "$ERROR_SERVER" ] && ! printf '%s\n' "$ERROR_SERVER" | grep -Eiq '^Server:[[:space:]]*Caddy\r?$'; then
+  echo "ERROR_SERVER_HEADER_NOT_NEUTRAL"; printf '%s\n' "$ERROR_SERVER"; exit 1
+fi
+if printf '%s\n' "$ERROR_HEADERS" | grep -Eiq '^(X-Powered-By|X-Powered-By-PHP|Via):'; then
   echo "ERROR_FINGERPRINT_HEADER_LEAK"; exit 1
 fi
 if [ "$(cat var/generic-error.body)" != "Not Found" ]; then

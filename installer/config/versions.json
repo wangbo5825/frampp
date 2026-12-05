@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "platform": "windows-x64",
-  "lockedAt": "2026-11-22",
-  "channel": "8.5",
-  "channelLabel": "PHP 8.5（默认稳定通道）",
+  "lockedAt": "2026-12-05",
+  "channel": "8.6",
+  "channelLabel": "PHP 8.6（默认稳定通道）",
   "components": {
     "frankenphp": {
-      "name": "FrankenPHP 1.13.6 security build (PHP 8.5.13)",
-      "version": "1.13.6",
-      "phpVersion": "8.5.13",
-      "url": "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-windows-x86_64.zip",
-      "sha256": "076C319A28B37A428B9C757FFA11B98DFC6EDE42EC064C61629D279A2A9E5AD9",
+      "name": "FrankenPHP 1.14.1 security build (PHP 8.6.0)",
+      "version": "1.14.1",
+      "phpVersion": "8.6.0",
+      "url": "https://github.com/php/frankenphp/releases/download/v1.14.1/frankenphp-windows-x86_64.zip",
+      "sha256": "D346EC212D4055A5065D3EF8A352D5BB927B9EBA299EA0F8E4023F0256A5E088",
       "cacheFile": "frankenphp-windows-x86_64.zip",
       "kind": "zip",
       "installDir": "modules/frankenphp"
@@ -43,11 +43,11 @@
       "installDir": "modules/composer"
     },
     "apcu": {
-      "name": "APCu (PECL, PHP 8.5 TS x64)",
+      "name": "APCu (PECL, PHP 8.6 TS x64)",
       "version": "5.1.28",
-      "url": "https://downloads.php.net/~windows/pecl/releases/apcu/5.1.28/php_apcu-5.1.28-8.5-ts-vs17-x64.zip",
-      "sha256": "ADE68CBC6ACE5002A2ECAC3FDA9AB38EC188D4322DD83D6867213AB8411951F0",
-      "cacheFile": "php_apcu-5.1.28-8.5-ts-vs17-x64.zip",
+      "url": "https://downloads.php.net/~windows/pecl/releases/apcu/5.1.28/php_apcu-5.1.28-8.6-ts-vs18-x64.zip",
+      "sha256": "071BBACE94282607CBE66289BFCA0CBEDA1E0CA60AB39D8C0611C5342C658356",
+      "cacheFile": "php_apcu-5.1.28-8.6-ts-vs18-x64.zip",
       "kind": "zip",
       "installDir": "modules/frankenphp\\ext"
     },

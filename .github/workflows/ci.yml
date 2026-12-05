@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        php: ["8.4", "8.5"]
+        php: ["8.5", "8.6"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,7 +71,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.5"
+          php-version: "8.6"
 
       - name: Run installer smoke tests
         shell: pwsh
@@ -90,7 +90,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.5"
+          php-version: "8.6"
 
       - name: Run installer smoke tests (linux)
         shell: pwsh
@@ -103,7 +103,7 @@ jobs:
           path: |
             dist/binaries
             dist/tools
-          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh') }}-cpu-x86-64-v2
+          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2
           restore-keys: |
             linux-build-
 
@@ -199,7 +199,7 @@ jobs:
           path: |
             dist/binaries
             dist/tools
-          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh') }}-cpu-generic
+          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic
           restore-keys: |
             linux-aarch64-build-
 

@@ -7,10 +7,9 @@
 [中文](README.zh-CN.md) · [Blueprint](docs/blueprint.md) ·
 [Releases](https://github.com/wangbo5825/frampp/releases)
 
-> Current status: **v0.8.5 security update** — **PHP 8.5.13** and
-> **FrankenPHP 1.13.6** include the PHP security fixes published on
-> 2026-11-19. Default web responses hide PHP/server technology versions and
-> use generic error pages.
+> Current status: **v0.9.0 platform upgrade** — **PHP 8.6.0** and
+> **FrankenPHP 1.14.1**. This release includes FrankenPHP security fixes and
+> Linux-only encrypted opcode protection with source fallback during development.
 > Windows x64, Linux x86_64/aarch64 installers and the multi-arch Docker image
 > all use this security baseline. The `apps/<app>/{htdocs,config,src,var}`
 > layout and English-first installer messages remain available. The Linux
@@ -38,7 +37,7 @@ Key characteristics:
 - **Standard layout & commands** — `bin/` for commands, `etc/` for configs,
   `var/` for runtime data, `modules/` for components; the directory is
   relocatable and `bin/frampp init` re-initializes after moving.
-- **One-command management** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access}` plus a web console (services & IP access control) and the caddy-panel Caddy management UI at `http://127.0.0.1:8081/panel` (sites, Caddyfile, certificates, logs, snapshots).
+- **One-command management** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access|protect}` plus a web console (services & IP access control) and the caddy-panel Caddy management UI at `http://127.0.0.1:8081/panel` (sites, Caddyfile, certificates, logs, snapshots).
 - **AI-ready** — a built-in Agent (MCP) layer lets AI assistants interact with your local stack through standard MCP tools.
 - **Secure by default** — services bind to localhost, runtime secrets are generated per installation, read-only database accounts are used where applicable, audit logs are kept, and PHP/server technology versions are hidden from default HTTP responses.
 - **Separate bilingual docs** — English and Chinese root README / changelog files.
@@ -59,7 +58,7 @@ Key characteristics:
 #### Windows
 
 ```powershell
-# Download frampp-0.8.5-windows-x64.exe from GitHub Releases,
+# Download frampp-0.9.0-windows-x64.exe from GitHub Releases,
 # then double-click to install; the installer initializes and starts the stack automatically.
 
 # Dev preview (run from source)
@@ -73,19 +72,19 @@ php control-panel/bin/frampp stop all                                     # stop
 #### Linux (x86_64 / aarch64, one-click installer)
 
 ```bash
-# Download frampp-0.8.5-linux-x86_64.run from GitHub Releases
-chmod +x frampp-0.8.5-linux-x86_64.run
-./frampp-0.8.5-linux-x86_64.run                              # installs to ~/frampp
-./frampp-0.8.5-linux-x86_64.run --prefix /opt/frampp         # custom directory
+# Download frampp-0.9.0-linux-x86_64.run from GitHub Releases
+chmod +x frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run                              # installs to ~/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp         # custom directory
 
-# arm64 (aarch64) hosts: download frampp-0.8.5-linux-aarch64.run instead
-chmod +x frampp-0.8.5-linux-aarch64.run
-./frampp-0.8.5-linux-aarch64.run --prefix /opt/frampp
+# arm64 (aarch64) hosts: download frampp-0.9.0-linux-aarch64.run instead
+chmod +x frampp-0.9.0-linux-aarch64.run
+./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
 ```
 
 The installer verifies package integrity, extracts the bundle, initializes the runtime (random secrets, MySQL data directory) and starts all services, then prints the URLs.
 
-0.8.5 upgrades the security baseline to PHP 8.5.13 / FrankenPHP 1.13.6 and
+0.9.0 upgrades the baseline to PHP 8.6.0 / FrankenPHP 1.14.1 and
 reduces remote fingerprinting: PHP error display is disabled, exact PHP
 versions are removed from default pages and caddy-panel, technology headers
 are stripped, and Caddy errors return generic text. The default site is
@@ -121,7 +120,7 @@ docker run -d --name frampp \
   -v frampp-logs:/opt/frampp/logs \
   -v frampp-apps:/opt/frampp/apps \
   -v frampp-htdocs:/opt/frampp/htdocs \
-  ghcr.io/wangbo5825/frampp:0.8.5
+  ghcr.io/wangbo5825/frampp:0.9.0
 ```
 
 Or use Docker Compose from the repository:

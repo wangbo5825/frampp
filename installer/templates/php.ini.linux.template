@@ -1,5 +1,17 @@
 [PHP]
 ; Linux 静态构建：扩展（apcu/redis/mysqli/pdo_mysql/...）已内置，无需 extension= 指令
+opcache.enable = 1
+opcache.enable_cli = 1
+opcache.file_cache = "{{OPCACHE_FILE_CACHE}}"
+opcache.file_cache_only = 1
+opcache.file_cache_read_only = 1
+opcache.file_cache_fallback = 1
+opcache.file_cache_consistency_checks = 1
+opcache.validate_timestamps = 1
+frampp_opcode.enable = 1
+frampp_opcode.allow_source_fallback = 1
+frampp_opcode.cache_dir = "{{OPCACHE_FILE_CACHE}}"
+frampp_opcode.artifact_dir = "var/opcode/artifacts"
 apc.enable_cli = 1
 apc.shm_size = 128M
 date.timezone = Asia/Shanghai
@@ -18,6 +30,7 @@ session.use_strict_mode = 1
 session.use_only_cookies = 1
 session.cookie_httponly = 1
 session.cookie_samesite = Lax
+session.name = {{SESSION_NAME}}
 ; unix socket 模式（frampp mode sock）下由 init / 切换脚本填入实际路径
 mysqli.default_socket = {{MYSQL_SOCKET}}
 pdo_mysql.default_socket = {{MYSQL_SOCKET}}

@@ -22,6 +22,13 @@ set -euo pipefail
 SRC_TAR="$1"
 OUT_DIR="$2"
 FP_VERSION="${3:-unknown}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPCODE_EXT_SOURCE="${FRAMPP_OPCODE_EXT_DIR:-$(cd "$SCRIPT_DIR/../../../extensions/frampp_opcode" && pwd)}"
+
+if [[ ! -f "$OPCODE_EXT_SOURCE/config.m4" ]]; then
+    echo "缺少 FRAMPP opcode 扩展源码: $OPCODE_EXT_SOURCE" >&2
+    exit 1
+fi
 
 if [[ ! -f "$SRC_TAR" ]]; then
     echo "缺少 FrankenPHP 源码包: $SRC_TAR" >&2
@@ -51,7 +58,26 @@ tar -tzf "$SRC_TAR" > "$WORK/list.txt"
 SRC_NAME="$(head -n1 "$WORK/list.txt" | cut -d/ -f1)"
 cd "$WORK/$SRC_NAME"
 
-# PHP 8.5 的 FrankenPHP 1.13.2 不再提供 `frankenphp php-cli` 子命令；
+# static-php-cli 的 craft.yml 只重写 custom-local 为 FrankenPHP 自身。加入
+# FRAMPP opcode 扩展，使 PHP CLI 与 Web SAPI 使用完全相同的加载器 ABI。
+OPCODE_EXT_DIR="$WORK/$SRC_NAME/frampp_opcode_ext"
+cp -a "$OPCODE_EXT_SOURCE" "$OPCODE_EXT_DIR"
+find "$OPCODE_EXT_DIR" -type f \( -name '*.c' -o -name '*.h' -o -name '*.m4' \) \
+    -exec sed -i 's/\r$//' {} +
+awk -v ext="$OPCODE_EXT_DIR" '
+    index($0, "custom-local:") && index($0, "frankenphp:") {
+        print "\t\tline=\"  custom-local: [\\\"frankenphp:${CURRENT_DIR}\\\",\\\"frampp_opcode:" ext "\\\"]\""
+        next
+    }
+    { print }
+' build-static.sh > build-static.sh.new
+mv build-static.sh.new build-static.sh
+if ! grep -q 'frampp_opcode:' build-static.sh; then
+    echo "无法把 FRAMPP opcode 扩展加入 static-php-cli 构建清单" >&2
+    exit 1
+fi
+
+# PHP 8.6 的 FrankenPHP 1.14 不再提供 `frankenphp php-cli` 子命令；
 # 同时构建独立 CLI SAPI，FRAMPP 才能保留标准 bin/php 命令。
 if ! grep -q '^sapi:' craft.yml; then
     echo "缺少 FrankenPHP craft.yml sapi 配置" >&2
@@ -60,9 +86,9 @@ fi
 sed -i 's/^sapi:.*/sapi: "frankenphp,cli"/' craft.yml
 
 # PHP 版本与精简扩展集（默认集去掉 intl/soap/gmp/bcmath/exif/imagick）
-# PHP 8.5.13 包含 2026-11-19 的完整安全修复集合，不得降级。
-export PHP_VERSION="${FRAMPP_PHP_VERSION:-8.5.13}"
-export PHP_EXTENSIONS="amqp,apcu,ast,brotli,bz2,calendar,ctype,curl,dba,dom,fileinfo,filter,ftp,gd,gettext,iconv,igbinary,ldap,lz4,mbregex,mbstring,memcached,mysqli,mysqlnd,opcache,openssl,password-argon2,parallel,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,protobuf,readline,redis,session,shmop,simplexml,sockets,sodium,sqlite3,ssh2,sysvmsg,sysvsem,sysvshm,tidy,tokenizer,xlswriter,xml,xmlreader,xmlwriter,xsl,xz,zip,zlib,yaml,zstd"
+# PHP 8.6.0 是 PHP 8.6 首个稳定版本；FRAMPP 0.9.0 统一使用该 ABI。
+export PHP_VERSION="${FRAMPP_PHP_VERSION:-8.6.0}"
+export PHP_EXTENSIONS="amqp,apcu,ast,brotli,bz2,calendar,ctype,curl,dba,dom,fileinfo,filter,ftp,gd,gettext,iconv,igbinary,ldap,lz4,mbregex,mbstring,memcached,mysqli,mysqlnd,opcache,openssl,password-argon2,parallel,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,readline,redis,session,shmop,simplexml,sockets,sodium,sqlite3,ssh2,sysvmsg,sysvsem,sysvshm,tidy,tokenizer,xlswriter,xml,xmlreader,xmlwriter,xsl,xz,zip,zlib,yaml,zstd,frampp_opcode"
 
 # static-php-cli v3 使用 LIBC 选择工具链；unset 旧 v2 变量，避免构建链混用。
 export LIBC="${FRAMPP_SPC_LIBC:-musl}"
@@ -157,6 +183,8 @@ chmod +x "$OUT_DIR/php"
     echo "cpu_baseline=$CPU_BASELINE"
     echo "cpu_flags=$CPU_FLAGS"
     echo "scheduler_ref=$SCHEDULER_REF"
+    echo "opcode_loader=frampp_opcode"
+    echo "opcode_loader_version=0.1.0"
 } > "$OUT_DIR/build-info.txt"
 
 # sudo 重执行时产物归 root，交还属主给原用户，便于后续脚本读写

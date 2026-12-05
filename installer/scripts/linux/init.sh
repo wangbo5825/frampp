@@ -328,6 +328,86 @@ if [[ ! -f "$TPL_DIR/php.ini.linux.template" && -d "$RUNTIME_DIR/installer/templ
     TPL_DIR="$RUNTIME_DIR/installer/templates"
 fi
 
+json_bool() { # json_bool <file> <key>
+    awk -v k="$2" '
+        $0 ~ "\"" k "\"[[:space:]]*:" {
+            v=$0
+            sub(/^.*:[[:space:]]*/, "", v)
+            sub(/[,}[:space:]].*$/, "", v)
+            print v
+            exit
+        }
+    ' "$1"
+}
+
+SECURITY_CONFIG="$RUNTIME_DIR/etc/security.json"
+if [[ ! -f "$SECURITY_CONFIG" ]]; then
+    cp "$TPL_DIR/security.json.template" "$SECURITY_CONFIG"
+    step "Security config generated / 已生成安全配置: $SECURITY_CONFIG"
+fi
+SECURITY_SCHEMA="$(json_bool "$SECURITY_CONFIG" schema)"
+[[ -z "$SECURITY_SCHEMA" ]] && SECURITY_SCHEMA=1
+if [[ "$SECURITY_SCHEMA" != "1" ]]; then
+    echo "Unsupported security config schema / 不支持的安全配置版本: $SECURITY_SCHEMA" >&2
+    exit 1
+fi
+SERVER_HEADER="$(json_value "$SECURITY_CONFIG" serverHeader)"
+SESSION_NAME="$(json_value "$SECURITY_CONFIG" sessionName)"
+[[ -z "$SESSION_NAME" ]] && SESSION_NAME="app_session"
+STRIP_PHP_HEADERS="$(json_bool "$SECURITY_CONFIG" stripPhpHeaders)"
+STRIP_FRAMEWORK_HEADERS="$(json_bool "$SECURITY_CONFIG" stripFrameworkHeaders)"
+DENY_DIRECT_PHP="$(json_bool "$SECURITY_CONFIG" denyDirectPhp)"
+DENY_PROTECTED_ARTIFACTS="$(json_bool "$SECURITY_CONFIG" denyProtectedArtifacts)"
+[[ -z "$STRIP_PHP_HEADERS" ]] && STRIP_PHP_HEADERS=true
+[[ -z "$STRIP_FRAMEWORK_HEADERS" ]] && STRIP_FRAMEWORK_HEADERS=true
+[[ -z "$DENY_DIRECT_PHP" ]] && DENY_DIRECT_PHP=false
+[[ -z "$DENY_PROTECTED_ARTIFACTS" ]] && DENY_PROTECTED_ARTIFACTS=true
+if ((${#SERVER_HEADER} > 64)) || [[ "$SERVER_HEADER" == *$'\n'* ]] || \
+    [[ "$SERVER_HEADER" == *'"'* ]] || [[ "$SERVER_HEADER" == *'\'* ]]; then
+    echo "security.json: serverHeader contains unsafe characters / 包含不安全字符" >&2
+    exit 1
+fi
+if [[ ! "$SESSION_NAME" =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "security.json: sessionName is invalid / 会话 Cookie 名无效" >&2
+    exit 1
+fi
+for bool_name in STRIP_PHP_HEADERS STRIP_FRAMEWORK_HEADERS DENY_DIRECT_PHP DENY_PROTECTED_ARTIFACTS; do
+    bool_value="${!bool_name}"
+    if [[ "$bool_value" != "true" && "$bool_value" != "false" ]]; then
+        echo "security.json: $bool_name must be true or false / 必须是布尔值" >&2
+        exit 1
+    fi
+done
+
+security_indent=$'\t\t'
+SERVER_HEADER_LINE="${security_indent}-Server"
+if [[ -n "$SERVER_HEADER" ]]; then
+    SERVER_HEADER_LINE="${security_indent}Server \"${SERVER_HEADER}\""
+fi
+PHP_HEADER_REMOVALS=""
+if [[ "$STRIP_PHP_HEADERS" == "true" ]]; then
+    PHP_HEADER_REMOVALS="${security_indent}-X-Powered-By
+${security_indent}-X-Powered-By-PHP
+${security_indent}-Via"
+fi
+FRAMEWORK_HEADER_REMOVALS=""
+if [[ "$STRIP_FRAMEWORK_HEADERS" == "true" ]]; then
+    FRAMEWORK_HEADER_REMOVALS="${security_indent}-X-Runtime
+${security_indent}-X-Debug-Token
+${security_indent}-X-Debug-Token-Link
+${security_indent}-X-AspNet-Version
+${security_indent}-X-AspNetMvc-Version
+${security_indent}-X-Generator"
+fi
+DIRECT_PHP_BLOCK=""
+if [[ "$DENY_DIRECT_PHP" == "true" ]]; then
+    DIRECT_PHP_BLOCK=$'\t@frampp_direct_php path *.php\n\thandle @frampp_direct_php {\n\t\trespond "Not Found" 404\n\t}'
+fi
+PROTECTED_ARTIFACT_BLOCK=""
+if [[ "$DENY_PROTECTED_ARTIFACTS" == "true" ]]; then
+    PROTECTED_ARTIFACT_BLOCK=$'\t@frampp_protected_artifacts path *.fpoc *.far *.key\n\thandle @frampp_protected_artifacts {\n\t\trespond "Not Found" 404\n\t}'
+fi
+
 # 传输模式：默认 tcp；已存在的运行时保留其模式（sock 为 unix socket，仅 Linux）
 MODE="tcp"
 if [[ -f "$RUNTIME_DIR/var/runtime.json" ]]; then
@@ -349,7 +429,11 @@ unixsocketperm 700"
 fi
 
 fill_template "$TPL_DIR/php.ini.linux.template" "$RUNTIME_DIR/etc/php.ini" \
-    MYSQL_SOCKET "$MYSQL_SOCKET"
+    MYSQL_SOCKET "$MYSQL_SOCKET" \
+    SESSION_NAME "$SESSION_NAME" \
+    OPCACHE_FILE_CACHE "$RUNTIME_DIR/var/opcache"
+mkdir -p "$RUNTIME_DIR/var/opcache"
+chmod 700 "$RUNTIME_DIR/var/opcache"
 
 fill_template "$TPL_DIR/redis.conf.template" "$RUNTIME_DIR/etc/redis.conf" \
     REDIS_PASSWORD "$REDIS_PW" \
@@ -467,7 +551,13 @@ fill_template "$TPL_DIR/Caddyfile.template" "$RUNTIME_DIR/etc/global.caddy" \
     LOGS_DIR "$RUNTIME_DIR/logs" \
     ACCESS_IMPORT "$ACCESS_IMPORT" \
     SCHEDULER_IMPORT "$SCHEDULER_IMPORT" \
-    ADMIN_ADDR "$ADMIN_ADDR"
+    ADMIN_ADDR "$ADMIN_ADDR" \
+    SERVER_HEADER_LINE "$SERVER_HEADER_LINE" \
+    PHP_HEADER_REMOVALS "$PHP_HEADER_REMOVALS" \
+    FRAMEWORK_HEADER_REMOVALS "$FRAMEWORK_HEADER_REMOVALS" \
+    DIRECT_PHP_BLOCK "$DIRECT_PHP_BLOCK" \
+    PROTECTED_ARTIFACT_BLOCK "$PROTECTED_ARTIFACT_BLOCK" \
+    SESSION_NAME "$SESSION_NAME"
 {
     printf '# Assembled by FRAMPP / caddy-panel (global + caddy.d)\n\n' > "$RUNTIME_DIR/etc/Caddyfile"
     cat "$RUNTIME_DIR/etc/global.caddy" >> "$RUNTIME_DIR/etc/Caddyfile"
@@ -731,7 +821,8 @@ cat > "$RUNTIME_DIR/var/runtime.json" <<EOF
         "redis": "$REDIS_VERSION",
         "composer": "$COMPOSER_VERSION",
         "python": "$PYTHON_VERSION",
-        "scheduler": "0.2.0"
+        "scheduler": "0.2.0",
+        "opcode": "0.1.0"
     },
     "db_initialized": $DB_INITIALIZED
 }

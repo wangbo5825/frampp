@@ -2,7 +2,7 @@
 
 ## 默认策略 / Default policy
 
-FRAMPP 0.8.5 默认减少无需暴露给远程扫描器的技术信息：
+FRAMPP 0.9.0 默认减少无需暴露给远程扫描器的技术信息：
 
 - `expose_php=Off`：移除 `X-Powered-By`。
 - `display_errors=Off`、`display_startup_errors=Off`、`html_errors=Off`：
@@ -10,13 +10,19 @@ FRAMPP 0.8.5 默认减少无需暴露给远程扫描器的技术信息：
 - `zend.exception_ignore_args=On`：异常回溯不包含调用参数。
 - `user_agent`：PHP stream wrapper 使用
   `Mozilla/5.0 (compatible; Application)`，不包含 PHP/FRAMPP 版本。
-- 托管站点及错误响应删除 `Server`、`X-Powered-By`、`X-Powered-By-PHP`、
-  `Via`。
+- 托管站点及错误响应使用无版本 `Server: Caddy`，并删除
+  `X-Powered-By`、`X-Powered-By-PHP`、`Via` 和常见框架调试头。
 - Caddy 错误页只返回 `Not Found` / `Internal Server Error` 等通用文本。
 
 The defaults are designed to reduce scan fingerprints, not to make the service
 anonymous. Application behavior, routes and response content can still identify
 the application.
+
+安全响应头、会话 Cookie 名、直接 `.php` 访问和 `.fpoc` / `.far` 下载策略由
+`etc/security.json` 统一配置，参见
+[安全配置指南 / Security Configuration Guide](security-config.md)。
+Linux 应用的源码/opcode 保护参见
+[opcode 源码防护 / Opcode Protection](opcode.md)。
 
 ## 自定义站点 / Custom sites
 
@@ -65,8 +71,8 @@ display_startup_errors = On
 
 ## 局限 / Limitations
 
-- 隐藏 PHP 版本不能替代及时升级；0.8.5 已升级到 PHP 8.5.13 /
-  FrankenPHP 1.13.6。
+- 隐藏 PHP 版本不能替代及时升级；0.9.0 已升级到 PHP 8.6.0 /
+  FrankenPHP 1.14.1。
 - 响应头和错误页不会隐藏应用自身的框架、路由、Cookie 或业务错误。
 - 服务器内部日志仍可能记录 PHP/FrankenPHP 版本，应通过文件权限和控制面板访问
   控制保护。

@@ -10,17 +10,17 @@ Positioning: **one-click installers for everyday users** (XAMPP-style), publishe
 
 ```text
 frampp-<version>-<env>.<ext>
-示例 / e.g. frampp-0.8.5-windows-x64.exe
-示例 / e.g. frampp-0.8.5-linux-x86_64.run
+示例 / e.g. frampp-0.9.0-windows-x64.exe
+示例 / e.g. frampp-0.9.0-linux-x86_64.run
 ```
 
-- `<channel>`：组件通道 / component channel（当前 / current `8.5` = FrankenPHP 1.13.6 / PHP 8.5.13 / MySQL 8.0.46（Linux）/ Redis 8.10.1；Windows 数据库仍为 MariaDB 12.3.2）
+- `<channel>`：组件通道 / component channel（当前 / current `8.6` = FrankenPHP 1.14.1 / PHP 8.6.0 / MySQL 8.0.46（Linux）/ Redis 8.10.1；Windows 数据库仍为 MariaDB 12.3.2）
 - `<version>`：FRAMPP 版本号（语义化，随 Release 递增，来源：仓库 `VERSION` 文件）/ semantic version, bumped per release (from repo `VERSION`)
 - `<env>`：目标环境 / target environment（`windows-x64` / `linux-x86_64`；macOS 属后续里程碑，Docker 以 `ghcr.io/wangbo5825/frampp:<version>` 镜像发布）
 - `<ext>`：`.exe`（Windows，Inno Setup）或 `.run`（Linux，自解压单文件安装器 / self-extracting single-file installer）
 
 > **v0.7.0 起实施 / Implemented since v0.7.0**：FRAMPP 与 PHP 大版本保持一致
-> （当前通道 `8.5`），安装包命名简化为 `frampp-<version>-<env>.<ext>`，
+> （当前通道 `8.6`），安装包命名简化为 `frampp-<version>-<env>.<ext>`，
 > 版本与 PHP / 组件的对应关系保留在 Release note 中；运行时使用的
 > `installer/` 内容已迁出——脚本移入 `bin/`，模板移入 `share/templates/`，
 > 安装包内不再包含 `installer/` 目录。
@@ -58,6 +58,15 @@ frampp-<version>-<env>.<ext>
 > **v0.8.5 起实施 / Implemented since v0.8.5**：PHP 升级到 **8.5.13**，
 > FrankenPHP 升级到 **1.13.6**；默认移除 PHP/服务器技术版本与错误页签名，
 > 关闭 PHP 错误回显，并使用不含版本信息的通用 User-Agent / 错误响应。
+
+> **v0.9.0 起实施 / Implemented since v0.9.0**：运行时升级到
+> **PHP 8.6.0 / FrankenPHP 1.14.1**，包含 FrankenPHP 安全修复。Linux
+> x86_64/aarch64 新增加密 OPcache `.fpoc` 加载器、`.far` 分发包和
+> `frampp protect` 命令；源码与 opcode 可在开发环境并存，保护发布使用 stub。
+> 详见 `docs/user/opcode.md`。
+> The runtime moves to PHP 8.6.0 / FrankenPHP 1.14.1 with upstream security
+> fixes. Linux adds encrypted OPcache artifacts, `.far` distribution and the
+> `frampp protect` commands; source fallback remains available in development.
 
 > Release Note 语言规范 / Language convention for release notes：正文采用
 > **先英文、后中文** 的两段式结构（English section first, then Chinese）。
@@ -97,7 +106,7 @@ docker run -d --name frampp \
   -v frampp-data:/opt/frampp/var \
   -v frampp-logs:/opt/frampp/logs \
   -v frampp-apps:/opt/frampp/apps \
-  ghcr.io/wangbo5825/frampp:0.8.5
+  ghcr.io/wangbo5825/frampp:0.9.0
 ```
 
 发布到 GitHub Container Registry：
@@ -448,10 +457,10 @@ FRAMPP 0.8.2 是 **Linux-only 临时预发布版本**：
 ## Linux 一键安装（用户侧）/ Linux One-Click Install (user side)
 
 ```bash
-chmod +x frampp-0.8.5-linux-x86_64.run
-./frampp-0.8.5-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
-./frampp-0.8.5-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
-./frampp-0.8.5-linux-x86_64.run --help           # 帮助 / help
+chmod +x frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
+./frampp-0.9.0-linux-x86_64.run --help           # 帮助 / help
 
 ~/frampp/bin/frampp status        # 查看服务状态 / check status
 ~/frampp/bin/uninstall            # 停止服务并可选清理数据 / stop services, optionally clean data

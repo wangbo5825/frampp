@@ -11,15 +11,15 @@ LAMPP / XAMPP / NMPP 的产品形态，并内置基于 MCP 的 AI Agent 接入�
 ## 当前状态
 
 - 里程碑：**M4 生产模式 + Linux x86_64 / aarch64 + Docker 变体**
-- 最新版本线：**0.8.5 安全更新**，提供 Windows x64、Linux x86_64/aarch64
-  安装包和多架构 Docker 镜像。**PHP 8.5.13** 包含 PHP 官方 2026-11-19
-  发布的完整安全修复；FrankenPHP 同步升级到 **1.13.6**。
-- 指纹收敛：默认关闭 PHP 错误回显与异常参数；HTTP 响应移除
-  `Server` / `X-Powered-By` / `Via` 等技术指纹；错误页只返回通用文本；
+- 最新版本线：**0.9.0 大版本升级**，提供 Windows x64、Linux x86_64/aarch64
+  安装包和多架构 Docker 镜像。运行时升级到 **PHP 8.6.0 / FrankenPHP 1.14.1**，
+  并新增 Linux opcode 源码防护。
+- 指纹收敛：默认关闭 PHP 错误回显与异常参数；对外使用无版本
+  `Server: Caddy`，隐藏 `X-Powered-By` / `Via` 等技术指纹；错误页只返回通用文本；
   默认首页、项目模板与 caddy-panel 不再显示 PHP 精确版本。
 - 兼容性：Linux x86_64 固定 **x86-64-v2** CPU 基线，CI 使用 Sandy Bridge
   模型验证启动；**pogo_scheduler v0.2.0** 支持多个独立定时任务。
-- 当前通道：PHP **8.5.13** / FrankenPHP **1.13.6**
+- 当前通道：PHP **8.6.0** / FrankenPHP **1.14.1**
 
 ## FRAMPP 是什么？
 
@@ -37,7 +37,7 @@ FRAMPP 把 PHP 应用服务器、MySQL / MariaDB 和 Redis 打包成自包含的
   `docker run` / Docker Compose 一键启动。
 - **AI 就绪** — 内置 Agent / MCP 服务器，将 MySQL、Redis、日志和环境信息开放
   给主流 AI 编码工具。
-- **一条命令管理** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access}`，并提供 Web
+- **一条命令管理** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access|protect}`，并提供 Web
   控制台（服务、IP 访问控制）与 caddy-panel Caddy 管理界面
   （`http://127.0.0.1:8081/panel`：站点、Caddyfile、证书、日志、快照恢复）。
 - **标准布局与命令** — `bin/` 统一命令、`etc/` 集中配置、`var/` 运行时数据、
@@ -63,19 +63,19 @@ FRAMPP 把 PHP 应用服务器、MySQL / MariaDB 和 Redis 打包成自包含的
 ### Windows
 
 从 [GitHub Releases](https://github.com/wangbo5825/frampp/releases) 下载
-`frampp-0.8.5-windows-x64.exe`，双击安装。安装器会自动初始化并启动
+`frampp-0.9.0-windows-x64.exe`，双击安装。安装器会自动初始化并启动
 整套环境。
 
 ### Linux（x86_64 / aarch64）
 
 ```bash
-chmod +x frampp-0.8.5-linux-x86_64.run
-./frampp-0.8.5-linux-x86_64.run
-./frampp-0.8.5-linux-x86_64.run --prefix /opt/frampp
+chmod +x frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp
 
-# arm64（aarch64）主机请下载 frampp-0.8.5-linux-aarch64.run：
-chmod +x frampp-0.8.5-linux-aarch64.run
-./frampp-0.8.5-linux-aarch64.run --prefix /opt/frampp
+# arm64（aarch64）主机请下载 frampp-0.9.0-linux-aarch64.run：
+chmod +x frampp-0.9.0-linux-aarch64.run
+./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
 ```
 
 安装完成后：
@@ -87,7 +87,7 @@ chmod +x frampp-0.8.5-linux-aarch64.run
   `bin/redis-cli`；环境变量可 `source bin/env` 一次性配置。
 - systemd：`sudo bin/install-systemd` 安装开机自启服务。
 
-0.8.5 将安全基线升级到 PHP 8.5.13 / FrankenPHP 1.13.6，并默认隐藏
+0.9.0 将安全基线升级到 PHP 8.6.0 / FrankenPHP 1.14.1，并默认隐藏
 PHP/服务器技术版本、关闭错误详情回显、使用通用错误页。
 默认站点根为 `apps/default/htdocs`；`frampp new-project` 创建
 `apps/<name>/{htdocs,config,src,var}`；可选 Linux 定时任务在
@@ -105,7 +105,7 @@ docker run -d --name frampp \
   -v frampp-logs:/opt/frampp/logs \
   -v frampp-apps:/opt/frampp/apps \
   -v frampp-htdocs:/opt/frampp/htdocs \
-  ghcr.io/wangbo5825/frampp:0.8.5
+  ghcr.io/wangbo5825/frampp:0.9.0
 ```
 
 也可使用仓库中的 Docker Compose：

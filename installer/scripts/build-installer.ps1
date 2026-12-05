@@ -15,7 +15,7 @@ param(
     [string]$ToolsDir,
     [string]$InnoVersion = "7.1.0-x64",
     [string]$AppVersion,
-    [string]$Channel = "8.5",
+    [string]$Channel = "8.6",
     [string]$Env = "windows-x64"
 )
 

@@ -25,6 +25,11 @@ OUT_DIR="$2"
 FP_VERSION="${3:-unknown}"
 IMAGE="${FRAMPP_BUILD_IMAGE:-alpine:3.21}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPCODE_EXT_DIR="${FRAMPP_OPCODE_EXT_DIR:-$(cd "$HERE/../../../extensions/frampp_opcode" && pwd)}"
+if [[ ! -f "$OPCODE_EXT_DIR/config.m4" ]]; then
+    echo "缺少 FRAMPP opcode 扩展源码: $OPCODE_EXT_DIR" >&2
+    exit 1
+fi
 TARGET_ARCH="${FRAMPP_TARGET_ARCH:-$(uname -m)}"
 case "$TARGET_ARCH" in
     aarch64|arm64) DOCKER_PLATFORM="linux/arm64" ;;
@@ -49,6 +54,7 @@ docker_host_path() {
 }
 DOCKER_SRC_TAR="$(docker_host_path "$SRC_TAR_ABS")"
 DOCKER_OUT_DIR="$(docker_host_path "$OUT_DIR_ABS")"
+DOCKER_OPCODE_EXT_DIR="$(docker_host_path "$OPCODE_EXT_DIR")"
 BUILD_SCRIPT_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_SCRIPT_DIR"' EXIT
 # Windows checkouts may retain CRLF in shell scripts; normalize before bind-mounting.
@@ -63,7 +69,8 @@ fi
 echo "==> 使用 Docker ($IMAGE, $DOCKER_PLATFORM) musl 完全静态构建 FrankenPHP $FP_VERSION ..."
 docker run --rm --platform "$DOCKER_PLATFORM" \
     -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
-    -e "FRAMPP_PHP_VERSION=${FRAMPP_PHP_VERSION:-8.5.13}" \
+    -e "FRAMPP_PHP_VERSION=${FRAMPP_PHP_VERSION:-8.6.0}" \
+    -e "FRAMPP_OPCODE_EXT_DIR=/frampp-opcode-ext" \
     -e "FRAMPP_SPC_LIBC=musl" \
     -e "LIBC=musl" \
     -e "FRAMPP_SCHEDULER_REF=${FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b}" \
@@ -72,6 +79,7 @@ docker run --rm --platform "$DOCKER_PLATFORM" \
     -e "SPC_GITHUB_TOKEN=${GITHUB_TOKEN:-}" \
     -v "$DOCKER_SRC_TAR:/src/frankenphp.tar.gz:ro" \
     -v "$DOCKER_OUT_DIR:/out" \
+    -v "$DOCKER_OPCODE_EXT_DIR:/frampp-opcode-ext:ro" \
     -v "$DOCKER_BUILD_SCRIPT:/build-frankenphp.sh:ro" \
     "$IMAGE" sh -c '
 set -eu
@@ -109,5 +117,5 @@ echo "FRANKENPHP_STATIC_OK version=$FP_VERSION"
 assert_static_elf "$OUT_DIR/php" || {
     echo "PHP_CLI_NOT_STATIC"; exit 1;
 }
-echo "PHP_CLI_STATIC_OK version=${FRAMPP_PHP_VERSION:-8.5.13}"
-echo "FRANKENPHP_MUSL_BUILD_OK version=$FP_VERSION php=${FRAMPP_PHP_VERSION:-8.5.13} spc=v3 image=$IMAGE"
+echo "PHP_CLI_STATIC_OK version=${FRAMPP_PHP_VERSION:-8.6.0}"
+echo "FRANKENPHP_MUSL_BUILD_OK version=$FP_VERSION php=${FRAMPP_PHP_VERSION:-8.6.0} opcode=frampp_opcode spc=v3 image=$IMAGE"

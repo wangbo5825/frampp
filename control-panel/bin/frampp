@@ -7,11 +7,13 @@ require_once __DIR__ . '/../src/Config.php';
 require_once __DIR__ . '/../src/ProjectCreator.php';
 require_once __DIR__ . '/../src/ServiceManager.php';
 require_once __DIR__ . '/../src/AccessManager.php';
+require_once __DIR__ . '/../src/OpcodeProtector.php';
 
 use Frampp\ControlPanel\Config;
 use Frampp\ControlPanel\ProjectCreator;
 use Frampp\ControlPanel\ServiceManager;
 use Frampp\ControlPanel\AccessManager;
+use Frampp\ControlPanel\OpcodeProtector;
 
 $argv = $_SERVER['argv'] ?? [];
 $args = array_slice($argv, 1);
@@ -48,8 +50,9 @@ try {
         ],
         'new-project' => (new ProjectCreator($config))->create((string) ($args[1] ?? ''), (string) ($args[2] ?? 'minimal')),
         'ip-access' => self_ip_access($access, array_slice($args, 1)),
+        'protect' => self_protect(new OpcodeProtector($config), array_slice($args, 1)),
         default  => throw new \InvalidArgumentException(
-            "未知命令: $cmd（支持 status|start|stop|restart|cleanup|mode|logs|ports|version|new-project|ip-access）"
+            "未知命令: $cmd（支持 status|start|stop|restart|cleanup|mode|logs|ports|version|new-project|ip-access|protect）"
         ),
     };
 
@@ -109,6 +112,10 @@ function self_restart(ServiceManager $mgr, string $target): array
 
 function renderText(string $cmd, array $data): void
 {
+    if ($cmd === 'protect') {
+        echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
+        return;
+    }
     if ($cmd === 'mode') {
         if (isset($data['changed'])) {
             echo $data['message'], PHP_EOL;
@@ -178,6 +185,48 @@ function renderText(string $cmd, array $data): void
             printf("%-10s %s%s", $name, json_encode($info, JSON_UNESCAPED_UNICODE), PHP_EOL);
         }
     }
+}
+
+function self_protect(OpcodeProtector $protector, array $args): array
+{
+    $sub = (string) ($args[0] ?? 'status');
+    $app = 'default';
+    $paths = [];
+    $output = '';
+    $far = '';
+    $withStubs = false;
+    $forceStubs = false;
+
+    for ($i = 1; $i < count($args); $i++) {
+        $arg = $args[$i];
+        if ($arg === '--app' && isset($args[$i + 1])) {
+            $app = (string) $args[++$i];
+        } elseif ($arg === '--path' && isset($args[$i + 1])) {
+            $paths[] = (string) $args[++$i];
+        } elseif ($arg === '--output' && isset($args[$i + 1])) {
+            $output = (string) $args[++$i];
+        } elseif ($arg === '--far' && isset($args[$i + 1])) {
+            $far = (string) $args[++$i];
+        } elseif ($arg === '--stubs') {
+            $withStubs = true;
+        } elseif ($arg === '--force-stubs') {
+            $withStubs = true;
+            $forceStubs = true;
+        } elseif ($far === '' && $sub === 'install' && !str_starts_with($arg, '-')) {
+            $far = $arg;
+        }
+    }
+
+    return match ($sub) {
+        'status' => $protector->status($app),
+        'build' => $protector->build($app, $paths),
+        'pack' => $protector->pack($app, $output),
+        'install' => $protector->install($far, $app, $withStubs, $forceStubs),
+        'verify' => $protector->verify($app),
+        default => throw new \InvalidArgumentException(
+            "未知 protect 子命令: $sub（支持 status|build|pack|install|verify）"
+        ),
+    };
 }
 
 function self_version(Config $config): string

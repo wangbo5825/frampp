@@ -115,10 +115,12 @@ fill_template() { # fill_template <tpl> <out> <KEY> <VAL> ...
     local tpl="$1" out="$2"; shift 2
     local content
     content="$(cat "$tpl")"
+    # Bash 5.2 treats '&' specially in parameter-expansion replacements.
+    shopt -u patsub_replacement 2>/dev/null || true
     while [[ $# -gt 0 ]]; do
         local k="$1" v="$2"; shift 2
-        v="${v//&/\\&}"
-        content="$(printf '%s' "$content" | sed "s|{{$k}}|$v|g")"
+        local placeholder="{{${k}}}"
+        content="${content//"$placeholder"/"$v"}"
     done
     printf '%s\n' "$content" > "$out"
 }

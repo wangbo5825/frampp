@@ -1,6 +1,6 @@
-PHP_ARG_ENABLE([frampp_opcode],
+PHP_ARG_ENABLE([frampp-opcode],
   [whether to enable FRAMPP encrypted opcode support],
-  [AS_HELP_STRING([--enable-frampp_opcode],
+  [AS_HELP_STRING([--enable-frampp-opcode],
     [Enable FRAMPP encrypted opcode loader])],
   [yes])
 

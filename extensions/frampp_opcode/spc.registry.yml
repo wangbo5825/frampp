@@ -5,5 +5,3 @@ package:
     - package.yml
   psr-4:
     FramppOpcode: src
-  psr-4:
-    FramppOpcode: src

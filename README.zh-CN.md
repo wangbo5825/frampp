@@ -37,7 +37,7 @@ FRAMPP 把 PHP 应用服务器、MySQL / MariaDB 和 Redis 打包成自包含的
   `docker run` / Docker Compose 一键启动。
 - **AI 就绪** — 内置 Agent / MCP 服务器，将 MySQL、Redis、日志和环境信息开放
   给主流 AI 编码工具。
-- **一条命令管理** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access|protect}`，并提供 Web
+- **一条命令管理** — `frampp {status|start|stop|restart|cleanup|mode|logs|new-project|ip-access|protect|cap|db}`，并提供 Web
   控制台（服务、IP 访问控制）与 caddy-panel Caddy 管理界面
   （`http://127.0.0.1:8081/panel`：站点、Caddyfile、证书、日志、快照恢复）。
 - **标准布局与命令** — `bin/` 统一命令、`etc/` 集中配置、`var/` 运行时数据、
@@ -70,19 +70,19 @@ FRAMPP 把 PHP 应用服务器、MySQL / MariaDB 和 Redis 打包成自包含的
 
 ```bash
 chmod +x frampp-0.9.0-linux-x86_64.run
-./frampp-0.9.0-linux-x86_64.run
-./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp
+sudo ./frampp-0.9.0-linux-x86_64.run
+./frampp-0.9.0-linux-x86_64.run --prefix ~/frampp
 
 # arm64（aarch64）主机请下载 frampp-0.9.0-linux-aarch64.run：
 chmod +x frampp-0.9.0-linux-aarch64.run
-./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
+sudo ./frampp-0.9.0-linux-aarch64.run
 ```
 
 安装完成后：
 
 - 默认站点：<http://127.0.0.1:8080/>
 - 控制面板：<http://127.0.0.1:8081/>——服务、IP 访问控制与站点管理（`sites.php`），支持 PHP / 静态 / 反向代理站点并热重载。
-- 管理命令：`~/frampp/bin/frampp {status|start|stop|restart|cleanup|logs|new-project|ip-access}`
+- 管理命令：`/opt/frampp/bin/frampp {status|start|stop|restart|cleanup|logs|new-project|ip-access|protect|cap|db}`
 - 标准命令：`bin/php`、`bin/composer`、`bin/python`、`bin/pip`、`bin/mysql`、
   `bin/redis-cli`；环境变量可 `source bin/env` 一次性配置。
 - systemd：`sudo bin/install-systemd` 安装开机自启服务。

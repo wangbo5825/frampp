@@ -21,7 +21,7 @@ CHANNEL="__CHANNEL__"
 PLATFORM="__PLATFORM__"
 ENV_NAME="__ENV__"
 
-DEFAULT_PREFIX="${HOME:-.}/frampp"
+DEFAULT_PREFIX="/opt/frampp"
 PREFIX=""
 EXTRACT_ONLY=0
 SKIP_START=0
@@ -82,6 +82,16 @@ done
 
 [ -n "$PREFIX" ] || PREFIX="$DEFAULT_PREFIX"
 
+if [ "$PREFIX" = "$DEFAULT_PREFIX" ] && [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ]; then
+    cat >&2 <<EOF
+ERROR: the default Linux installation directory $DEFAULT_PREFIX requires root.
+Run with sudo, or choose a user-writable directory:
+  sudo ./$(basename "$0")
+  ./$(basename "$0") --prefix "\${HOME}/frampp"
+EOF
+    exit 1
+fi
+
 # 基础工具检查 / basic tool check
 for tool in tail tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -117,16 +127,29 @@ mkdir -p "$PREFIX"
 tail -c +"$PAYLOAD_OFFSET" "$0" | tar -xzf - -C "$PREFIX"
 
 cd "$PREFIX"
+INSTALL_OWNER="${SUDO_USER:-$(id -un)}"
+if [ "$(id -u 2>/dev/null || echo 1)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    chown -R "$INSTALL_OWNER:$(id -gn "$INSTALL_OWNER")" "$PREFIX"
+fi
+
+run_as_install_user() {
+    if [ "$(id -u 2>/dev/null || echo 1)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+        su -s /bin/sh "$INSTALL_OWNER" -c 'cd "$1"; shift; exec ./bin/frampp "$@"' sh "$PREFIX" "$@"
+    else
+        ./bin/frampp "$@"
+    fi
+}
+
 if [ "$EXTRACT_ONLY" -eq 1 ]; then
     echo "==> payload extracted to / 载荷已解压到: $PREFIX"
     echo "==> init skipped / 已跳过初始化 (--extract-only)."
 elif [ -x "./bin/frampp" ]; then
-    ./bin/frampp init
+    run_as_install_user init
     if [ "$SKIP_START" -eq 1 ]; then
         echo "==> service start skipped / 已跳过服务启动 (--skip-start)."
     else
-        ./bin/frampp start all || true
-        ./bin/frampp status || true
+        run_as_install_user start all || true
+        run_as_install_user status || true
     fi
 else
     echo "ERROR: extraction incomplete / 解压不完整: bin/frampp not found" >&2

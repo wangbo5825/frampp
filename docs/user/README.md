@@ -23,14 +23,16 @@ include this directory under `share/docs/user/` since v0.8.0 (root `docs/` befor
 - **Linux (x86_64)** — glibc ≥ 2.17 的发行版（CentOS 7 / Ubuntu 20.04+ /
   Debian 11+ / RHEL 8+ / RHEL 9+），安装包 `frampp-<version>-linux-x86_64.run`。
   FrankenPHP 与 Redis 为 musl 完全静态构建，MySQL 8.0 使用官方 glibc 2.17
-  通用二进制（自带 OpenSSL，服务端仅需 `libaio`；Debian/Ubuntu 请安装
-  `libaio1`，命令行 `mysql` 客户端在新 Debian/Ubuntu 可能还需要
+  通用二进制（自带 OpenSSL，服务端可能需要 `libaio` / `libnuma`；Debian/Ubuntu 请安装
+  `libaio1t64 libnuma1`，命令行 `mysql` 客户端在新 Debian/Ubuntu 可能还需要
   `libtinfo5`——不影响 PHP 与控制面板）。
   v0.8.4 起 CPU 基线固定为 **x86-64-v2**（SSE4.2/POPCNT，不要求
   AVX2/ADX），包括 Intel Sandy Bridge / Xeon E5-2660。
   Ubuntu 24.04+ / Debian 13 的 libaio 包名为 `libaio1t64`（仅提供
   `libaio.so.1t64`），请安装后创建兼容链接：
   `sudo ln -sf libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1`。
+  安装或启动前的依赖自检会明确列出缺失库；可用 `bin/frampp db doctor` 检查
+  权威数据目录与初始化状态。
 - **Linux (aarch64 / arm64)** — glibc ≥ 2.28 的发行版（Ubuntu 20.04+ /
   Debian 11+ / RHEL 8+ / 树莓派 OS bullseye+ 等），安装包
   `frampp-<version>-linux-aarch64.run`。官方 MySQL 8.0 仅提供 glibc 2.28 的

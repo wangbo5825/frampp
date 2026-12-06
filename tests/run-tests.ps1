@@ -112,6 +112,7 @@ Assert-True ($phpIniLinux -match '(?m)^display_errors\s*=\s*Off') "Linux php.ini
 Assert-True ($phpIniLinux -match '(?m)^user_agent\s*=\s*"Mozilla/5\.0 \(compatible; Application\)"') "Linux php.ini uses a versionless generic User-Agent"
 Assert-True ($phpIniLinux -match '(?m)^session\.name\s*=\s*\{\{SESSION_NAME\}\}\r?$') "Linux php.ini renders a configurable neutral session name"
 Assert-True ($phpIniLinux -match 'opcache\.file_cache\s*=\s*"\{\{OPCACHE_FILE_CACHE\}\}"') "Linux php.ini binds OPcache to the runtime cache directory"
+Assert-True ($phpIniLinux -match 'max_file_uploads\s*=\s*20' -and $phpIniLinux -match 'file_uploads\s*=\s*On') "Linux php.ini applies upload limits"
 Assert-True ($phpIniLinux -match 'frampp_opcode\.enable\s*=\s*1') "Linux php.ini enables the FRAMPP opcode loader"
 Assert-True ($phpIniLinux -match 'frampp_opcode\.artifact_dir\s*=\s*"var/opcode/artifacts"') "Linux php.ini configures the opcode artifact directory"
 
@@ -138,6 +139,8 @@ Assert-True ($caddy -match '\{\{CADDY_PANEL_ROOT\}\}') "Caddyfile template has c
 Assert-True ($caddy -match 'handle_path /panel/') "Caddyfile template routes /panel to caddy-panel"
 Assert-True ($caddy -match '\{\{SCHEDULER_IMPORT\}\}') "Caddyfile template has pogo_scheduler import placeholder"
 Assert-True ($caddy -match '\(frampp_fingerprint_privacy\)') "Caddyfile defines the fingerprint privacy snippet"
+Assert-True ($caddy -match '\(frampp_route_guard\)' -and $caddy -match 'not file \{path\}') "Caddyfile blocks missing static fallback"
+Assert-True ($caddy -match 'path_regexp.*uploads' -and $caddy -match 'respond @upload_exec 404') "Caddyfile blocks executable uploads"
 Assert-True ($caddy -match '\{\{SERVER_HEADER_LINE\}\}' -and $caddy -match '\{\{PHP_HEADER_REMOVALS\}\}') "Caddyfile renders configurable server and PHP headers"
 Assert-True ($caddy -match '\{\{DIRECT_PHP_BLOCK\}\}' -and $caddy -match '\{\{PROTECTED_ARTIFACT_BLOCK\}\}') "Caddyfile renders direct PHP and protected artifact policy"
 Assert-True ($caddy -match 'handle_errors') "Caddyfile defines generic privacy-preserving error responses"
@@ -149,10 +152,12 @@ Assert-True ($initPs1 -match 'zend\.exception_ignore_args' -and $initPs1 -match 
 $controlSiteManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/SiteManager.php")
 Assert-True ($controlSiteManager -match 'import frampp_fingerprint_privacy') "Control-panel generated sites import the fingerprint privacy snippet"
 Assert-True ($controlSiteManager -match '@php path \*\.php' -and $controlSiteManager -match 'php @php') "Control-panel generated PHP sites use an explicit PHP matcher"
+Assert-True ($controlSiteManager -match 'frampp_route_guard') "Control-panel generated PHP sites use static/upload guards"
 $controlAdminClient = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/CaddyAdminClient.php")
 Assert-True ($controlAdminClient -match "user_agent.*Mozilla/5\.0 \(compatible; Application\)") "Control-panel streams use the versionless generic User-Agent"
 $panelSiteManager = Get-Content -Raw -LiteralPath (Join-Path $Root "caddy-panel/src/php/SiteManager.php")
 Assert-True ($panelSiteManager -match 'import frampp_fingerprint_privacy') "caddy-panel generated sites import the fingerprint privacy snippet"
+Assert-True ($panelSiteManager -match 'frampp_route_guard') "caddy-panel generated PHP sites use static/upload guards"
 $panelStatus = Get-Content -Raw -LiteralPath (Join-Path $Root "caddy-panel/src/php/Controllers/StatusController.php")
 Assert-True ($panelStatus -notmatch 'PHP_VERSION') "caddy-panel status API does not expose the PHP version"
 $panelInstaller = Get-Content -Raw -LiteralPath (Join-Path $Root "caddy-panel/public/install.php")
@@ -168,6 +173,9 @@ Assert-True ($setupIss -match 'OutputBaseFilename=frampp-\{#MyAppVersion\}-{#Tar
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "installer/scripts/build-installer.ps1")) "build-installer.ps1 exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "installer/scripts/build-linux-package.ps1")) "build-linux-package.ps1 exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "installer/scripts/release.ps1")) "release.ps1 exists"
+$ciWorkflow = Get-Content -Raw -LiteralPath (Join-Path $Root ".github/workflows/ci.yml")
+Assert-True ($ciWorkflow -match 'windows-package:' -and $ciWorkflow -match 'build-installer\.ps1') "CI builds the Windows installer for tags"
+Assert-True ($ciWorkflow -match 'Publish GitHub Release' -and $ciWorkflow -match 'SHA256SUMS\.txt') "CI publishes all installers with checksums"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "Dockerfile")) "Dockerfile exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "docker-compose.yml")) "docker-compose.yml exists"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "installer/scripts/build-docker.ps1")) "build-docker.ps1 exists"
@@ -189,10 +197,17 @@ foreach ($linuxScript in @(
 )) {
     Assert-True (Test-Path -LiteralPath (Join-Path $Root $linuxScript)) "$linuxScript exists"
 }
+$serviceTemplate = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/runtime/frampp.service.template")
+Assert-True ($serviceTemplate -match 'AmbientCapabilities=CAP_NET_BIND_SERVICE' -and $serviceTemplate -match 'ProtectSystem=strict') "systemd service applies sandbox and bind capability"
+Assert-True ($serviceTemplate -match 'User=__FRAMPP_USER__' -and $serviceTemplate -match 'Group=__FRAMPP_GROUP__') "systemd service supports non-root execution"
+$capabilityManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/CapabilityManager.php")
+Assert-True ($capabilityManager -match 'cap_net_bind_service' -and $capabilityManager -match 'setcap') "FRAMPP CLI can manage bind capability"
 $framppWrapper = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/runtime/bin/frampp")
 Assert-True ($framppWrapper -match '\binit\b') "bin/frampp wrapper supports init"
 $runHeader = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/frampp-installer.sh")
 Assert-True ($runHeader -match '\-\-extract-only') "frampp-installer.sh supports --extract-only"
+Assert-True ($runHeader -match 'DEFAULT_PREFIX="/opt/frampp"' -and $runHeader -match 'requires root') "Linux installer defaults to /opt/frampp with non-root guidance"
+Assert-True ($runHeader -match 'SUDO_USER' -and $runHeader -match 'run_as_install_user') "Linux installer runs initialization as the invoking user"
 $buildLinux = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/build-linux-package.ps1")
 Assert-True ($buildLinux -match 'trim-mysql\.sh') "build-linux-package.ps1 uses trim-mysql.sh"
 Assert-True ($buildLinux -match '\(Join-Path \$StagingDir "share/templates"\)') "build-linux-package.ps1 stages templates under share/templates"
@@ -236,6 +251,8 @@ Assert-True ($opcodeCOld -match 'failure_stage' -and $opcodeCOld -match 'FRAMPP 
 Assert-True ($opcodeCOld -match 'cache_lookup_path = zend_string_init\(source' -and $opcodeCOld -match 'file_handle->opened_path = cache_lookup_path') "FRAMPP opcode loader resolves the OPcache cache path from the canonical source"
 Assert-True ($opcodeCOld -match 'opcache-native-load' -and $opcodeCOld -match 'frampp_original_compile_file\(file_handle, type\)') "FRAMPP opcode loader retries through OPcache's normal compile context"
 Assert-True ($opcodeCOld -match 'FRAMPP protected opcode failed to load') "FRAMPP opcode stub fails closed on an OPcache miss"
+Assert-True ($opcodeCOld -match 'FRAMPP_OPCACHE_SYSTEM_ID_OFFSET' -and $opcodeCOld -match 'memcpy\(plain \+ FRAMPP_OPCACHE_SYSTEM_ID_OFFSET, zend_system_id') "FRAMPP opcode adapts CLI artifacts to the Web SAPI system ID"
+Assert-True ($opcodeCOld -match 'FRAMPP-OPC\\nformat=.*arch=%s\\n' -and $opcodeCOld -notmatch 'system-id=%') "FRAMPP build ID is stable across CLI and Web SAPI"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
 Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"
@@ -262,6 +279,9 @@ Assert-True ($smokeLinux -match 'server_line=.*server_line%.*\\r' -and $smokeLin
 Assert-True ($smokeLinux -match 'PHP_FINGERPRINT_CONFIG_OK') "Linux smoke test verifies PHP privacy settings"
 $linuxInit = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/init.sh")
 Assert-True ($linuxInit -match 'pogo_scheduler v0\.2\.0') "Linux init documents scheduler 0.2.0"
+Assert-True ($linuxInit -match 'check_mysql_dependencies' -and $linuxInit -match 'libaio1t64' -and $linuxInit -match 'initialize-insecure failed') "Linux init fails fast on missing MySQL libraries"
+$serviceManager = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/ServiceManager.php")
+Assert-True ($serviceManager -match 'function dbDoctor' -and $serviceManager -match 'missingDatabaseLibraries') "FRAMPP provides database dependency doctor"
 Assert-True ($linuxInit -match 'job heartbeat' -and $linuxInit -match 'job nightly') "Linux scheduler template provides multiple jobs"
 Assert-True ($linuxInit -match '"scheduler": "0\.2\.0"') "Linux runtime manifest records scheduler 0.2.0"
 Assert-True ($linuxInit -match '"opcode": "0\.1\.0"') "Linux runtime manifest records opcode loader 0.1.0"
@@ -404,6 +424,7 @@ if ($php) {
     Assert-True (Test-Path -LiteralPath (Join-Path $tmp "apps/demo/htdocs/index.php")) "new-project creates apps/<app>/htdocs/index.php"
     Assert-True (Test-Path -LiteralPath (Join-Path $tmp "apps/demo/config")) "new-project creates apps/<app>/config"
     Assert-True (Test-Path -LiteralPath (Join-Path $tmp "apps/demo/var")) "new-project creates apps/<app>/var"
+    Assert-True (Test-Path -LiteralPath (Join-Path $tmp "apps/demo/var/uploads")) "new-project keeps uploads outside the web root"
 
     Remove-Item -LiteralPath $tmp -Recurse -Force
 

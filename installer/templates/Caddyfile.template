@@ -50,11 +50,26 @@
 {{DIRECT_PHP_BLOCK}}
 }
 
+(frampp_route_guard) {
+	# Uploaded executable code is never handled by PHP, even when a legacy
+	# application stores uploads below its document root.
+	@upload_exec path_regexp (?i).*/uploads/.*\.(php[0-9]*|phtml|phar|pht)$
+	respond @upload_exec 404
+
+	# Missing static assets must not fall through to the PHP front controller.
+	@missing_static {
+		path *.css *.js *.mjs *.map *.json *.webp *.avif *.png *.jpg *.jpeg *.gif *.svg *.ico *.woff *.woff2 *.ttf *.otf *.wasm *.mp4 *.webm *.pdf
+		not file {path}
+	}
+	respond @missing_static 404
+}
+
 http://127.0.0.1:8080 {
 	import frampp_fingerprint_privacy
 	root * {{HTDOCS}}
 	encode zstd gzip
 	route {
+		import frampp_route_guard
 		{{ACCESS_IMPORT}}
 		try_files {path} {path}/index.php index.php
 		@php path *.php
@@ -72,18 +87,24 @@ http://127.0.0.1:8081 {
 	# Caddy 管理界面（caddy-panel）：子路由 /panel，去掉前缀后交给模块 webroot
 	handle_path /panel/* {
 		root * {{CADDY_PANEL_ROOT}}
-		try_files {path} {path}/index.php index.php
-		@php path *.php
-		php @php
-		file_server
+		route {
+			import frampp_route_guard
+			try_files {path} {path}/index.php index.php
+			@php path *.php
+			php @php
+			file_server
+		}
 	}
 	# 平台控制台：服务 / IP 访问控制 / 站点管理
 	handle {
 		root * {{PANEL_ROOT}}
-		try_files {path} {path}/index.php index.php
-		@php path *.php
-		php @php
-		file_server
+		route {
+			import frampp_route_guard
+			try_files {path} {path}/index.php index.php
+			@php path *.php
+			php @php
+			file_server
+		}
 	}
 	log {
 		output file {{LOGS_DIR}}/panel-access.log

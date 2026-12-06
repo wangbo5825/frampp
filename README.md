@@ -32,7 +32,7 @@ We focus on **everyday developers who want a zero-friction local environment**, 
 Key characteristics:
 
 - **Self-contained** — FrankenPHP (embedded Caddy, automatic HTTPS, worker mode, built-in APCu / redis / mysqli extensions), MySQL 8.0 (Linux) / MariaDB (Windows) and Redis are all bundled; no system package manager dependencies.
-- **Self-contained and relocatable** — Linux installs under `~/frampp` by default without root; Windows uses an Inno Setup installer.
+- **Self-contained and relocatable** — Linux installs under `/opt/frampp` by default; non-root users can pass `--prefix ~/frampp`. Windows uses an Inno Setup installer.
 - **Docker-ready** — the same stack ships as a single public Docker image for `docker run` / Docker Compose one-click startup.
 - **Standard layout & commands** — `bin/` for commands, `etc/` for configs,
   `var/` for runtime data, `modules/` for components; the directory is
@@ -74,12 +74,12 @@ php control-panel/bin/frampp stop all                                     # stop
 ```bash
 # Download frampp-0.9.0-linux-x86_64.run from GitHub Releases
 chmod +x frampp-0.9.0-linux-x86_64.run
-./frampp-0.9.0-linux-x86_64.run                              # installs to ~/frampp
-./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp         # custom directory
+sudo ./frampp-0.9.0-linux-x86_64.run                          # installs to /opt/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix ~/frampp             # non-root directory
 
 # arm64 (aarch64) hosts: download frampp-0.9.0-linux-aarch64.run instead
 chmod +x frampp-0.9.0-linux-aarch64.run
-./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
+sudo ./frampp-0.9.0-linux-aarch64.run
 ```
 
 The installer verifies package integrity, extracts the bundle, initializes the runtime (random secrets, MySQL data directory) and starts all services, then prints the URLs.
@@ -97,7 +97,7 @@ After install, visit:
 
 - Default site: <http://127.0.0.1:8080/>
 - Control panel: <http://127.0.0.1:8081/> — services, IP access control and a site manager (`sites.php`) for PHP / static / reverse-proxy sites with hot reload.
-- Manage: `~/frampp/bin/frampp {status|start|stop|restart|cleanup|logs|new-project|ip-access}`
+- Manage: `/opt/frampp/bin/frampp {status|start|stop|restart|cleanup|logs|new-project|ip-access|protect|cap|db}`
 - Standard commands: `bin/php`, `bin/composer`, `bin/python`, `bin/pip`,
   `bin/mysql`, `bin/redis-cli`; `source bin/env` sets `PATH` / `PHPRC`.
 - systemd: `sudo bin/install-systemd` installs a boot service.

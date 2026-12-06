@@ -14,12 +14,12 @@
 
 ```bash
 chmod +x frampp-0.9.0-linux-x86_64.run
-./frampp-0.9.0-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
-./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
+sudo ./frampp-0.9.0-linux-x86_64.run             # 默认安装到 /opt/frampp / installs to /opt/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix ~/frampp       # 非 root 目录 / non-root directory
 
 # arm64（aarch64）主机使用 frampp-0.9.0-linux-aarch64.run（glibc ≥ 2.28）
 chmod +x frampp-0.9.0-linux-aarch64.run
-./frampp-0.9.0-linux-aarch64.run --prefix /opt/frampp
+sudo ./frampp-0.9.0-linux-aarch64.run
 ```
 
 单文件安装器会自动校验完整性、解压并执行 `bin/frampp init`

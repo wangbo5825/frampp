@@ -56,6 +56,7 @@ final class ProjectCreator
         foreach (['htdocs', 'config', 'src', 'var'] as $sub) {
             mkdir($target . DIRECTORY_SEPARATOR . $sub, 0777, true);
         }
+        mkdir($target . DIRECTORY_SEPARATOR . 'var' . DIRECTORY_SEPARATOR . 'uploads', 0777, true);
         // minimal 模板的 public/ 即 Web 根，复制到 apps/<name>/htdocs
         $public = $template . DIRECTORY_SEPARATOR . 'public';
         if (is_dir($public)) {
@@ -73,7 +74,13 @@ final class ProjectCreator
             $content = str_replace('frampp/hello', 'frampp/' . strtolower($name), $content);
             file_put_contents($composerFile, $content);
         }
-        return ['name' => $name, 'type' => 'minimal', 'path' => $target, 'htdocs' => $htdocs];
+        return [
+            'name' => $name,
+            'type' => 'minimal',
+            'path' => $target,
+            'htdocs' => $htdocs,
+            'uploads' => $target . DIRECTORY_SEPARATOR . 'var' . DIRECTORY_SEPARATOR . 'uploads',
+        ];
     }
 
     /**
@@ -104,13 +111,18 @@ final class ProjectCreator
         if ($code !== 0 || !is_dir($target)) {
             throw new \RuntimeException("composer create-project {$first} 失败（exit={$code}）：" . implode("\n", array_slice($output, -20)));
         }
+        foreach (['config', 'src', 'var/uploads'] as $sub) {
+            $dir = $target . DIRECTORY_SEPARATOR . $sub;
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0777, true);
+            }
+        }
 
         $requires = [];
         foreach ($steps as $package) {
             $cmd = sprintf(
-                '%s %s -d memory_limit=1G %s require %s --no-interaction --no-ansi --no-progress --prefer-dist 2>&1',
+                '%s -d memory_limit=1G %s require %s --no-interaction --no-ansi --no-progress --prefer-dist 2>&1',
                 escapeshellarg($php),
-                $phpCli,
                 escapeshellarg($composer),
                 escapeshellarg($package)
             );
@@ -137,6 +149,7 @@ final class ProjectCreator
             'name' => $name,
             'path' => $target,
             'htdocs' => is_dir($htdocs) || is_link($htdocs) ? $htdocs : $public,
+            'uploads' => $target . DIRECTORY_SEPARATOR . 'var' . DIRECTORY_SEPARATOR . 'uploads',
             'composer_steps' => array_merge([$first], $requires),
         ];
     }

@@ -69,6 +69,38 @@ display_startup_errors = On
 调试后恢复 `Off` 并执行 `frampp restart frankenphp`。不要把详细错误重新暴露到
 可从不受信任网络访问的站点。
 
+## 非 root 绑定 80/443 / Non-root privileged ports
+
+Linux 默认以普通用户运行服务。需要绑定 80/443 时，推荐使用 systemd 的
+`AmbientCapabilities=CAP_NET_BIND_SERVICE`；安装后的
+`etc/frampp.service` 已包含该设置。
+
+直接运行 `bin/frampp` 时，可以给 FrankenPHP 二进制单独授予文件能力：
+
+```bash
+bin/frampp cap install
+bin/frampp cap status
+bin/frampp cap remove
+```
+
+`setcap` 需要 root，因此命令会在必要时调用 `sudo`。可写二进制带文件能力会形成
+提权风险：生产环境应确保二进制归 root 所有，普通运行用户只能读取和执行，不能替换。
+升级覆盖 FrankenPHP 二进制后需要重新执行 `cap install`。
+
+## 系统沙箱 / System sandbox
+
+systemd 单元默认启用：
+
+- `NoNewPrivileges=yes`
+- `PrivateTmp=yes`
+- `ProtectSystem=strict`
+- `ProtectHome=read-only`
+- 仅对 `<FRAMPP_HOME>/var`、`logs`、`apps` 开放写权限
+
+这限制服务进程只能写入运行时、日志和应用目录。需要更严格隔离时，可在专用主机上
+进一步使用容器或 `RootDirectory=`；不要直接照搬未经验证的 chroot 配置到生产环境。
+PHP 层面的上传目录应位于 `apps/<app>/var/uploads`，不要放进 `htdocs`。
+
 ## 局限 / Limitations
 
 - 隐藏 PHP 版本不能替代及时升级；0.9.0 已升级到 PHP 8.6.0 /

@@ -37,6 +37,7 @@
 #define FRAMPP_OPCODE_ABI 1
 #define FRAMPP_OPCODE_STUB "<?php /* FRAMPP-OPC-STUB */ throw new RuntimeException('FRAMPP protected opcode failed to load');\n"
 #define FRAMPP_OPCODE_DEFAULT_MAX (256U * 1024U * 1024U)
+#define FRAMPP_OPCACHE_SYSTEM_ID_OFFSET 8
 
 ZEND_DECLARE_MODULE_GLOBALS(frampp_opcode)
 
@@ -258,13 +259,12 @@ static int frampp_compute_build_id(const char *version, unsigned char out[32])
     len = snprintf(
         input,
         sizeof(input),
-        "FRAMPP-OPC\nformat=%d\nloader-abi=%d\nphp=%s\nframpp=%s\narch=%s\nsystem-id=%.32s\n",
+        "FRAMPP-OPC\nformat=%d\nloader-abi=%d\nphp=%s\nframpp=%s\narch=%s\n",
         FRAMPP_OPCODE_FORMAT,
         FRAMPP_OPCODE_ABI,
         PHP_VERSION,
         version,
-        frampp_arch(),
-        zend_system_id
+        frampp_arch()
     );
     if (len <= 0 || (size_t)len >= sizeof(input)) {
         return FAILURE;
@@ -559,7 +559,6 @@ static int frampp_validate_header(
         header->header_size != sizeof(*header) ||
         header->payload_size == 0 ||
         header->payload_size > FRAMPP_OPCODE_DEFAULT_MAX ||
-        memcmp(header->system_id, zend_system_id, 32) != 0 ||
         strcmp(header->php_version, PHP_VERSION) != 0 ||
         strcmp(header->frampp_version, version) != 0 ||
         strcmp(header->architecture, frampp_arch()) != 0) {
@@ -679,6 +678,18 @@ static int frampp_artifact_to_bin(
         frampp_decrypt_payload(key, &header, artifact_data + sizeof(header), (size_t)header.payload_size, &plain) != SUCCESS) {
         goto done;
     }
+    /*
+     * PHP's zend_system_id includes the loaded function/module registry and can
+     * differ between the CLI used for generation and the FrankenPHP Web SAPI.
+     * The payload was authenticated in .fpoc with the generator's ID.  Only
+     * after successful AES-GCM verification, adapt the decrypted transient
+     * OPcache metainfo to the current SAPI so both executables can load it.
+     */
+    if (header.payload_size < FRAMPP_OPCACHE_SYSTEM_ID_OFFSET + 32 ||
+        memcmp(plain, "OPCACHE", 8) != 0) {
+        goto done;
+    }
+    memcpy(plain + FRAMPP_OPCACHE_SYSTEM_ID_OFFSET, zend_system_id, 32);
     *bin_path = frampp_bin_path(source);
     if (*bin_path == NULL || frampp_write_atomic(*bin_path, plain, (size_t)header.payload_size) != SUCCESS) {
         if (*bin_path != NULL) {
@@ -742,8 +753,15 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
         goto fallback_or_fail;
     }
 
-    has_artifact = frampp_read_header(artifact_path, &header) == SUCCESS &&
-        frampp_validate_header(&header, source, version) == SUCCESS;
+    if (frampp_read_header(artifact_path, &header) != SUCCESS) {
+        failure_stage = "artifact-read";
+        has_artifact = 0;
+    } else if (frampp_validate_header(&header, source, version) != SUCCESS) {
+        failure_stage = "artifact-header";
+        has_artifact = 0;
+    } else {
+        has_artifact = 1;
+    }
 
     if (has_artifact && has_real_source &&
         ((uint64_t)source_stat.st_mtime > header.source_mtime ||
@@ -819,7 +837,14 @@ fallback_or_fail:
         op_array = frampp_original_compile_file(file_handle, type);
         goto cleanup_return;
     }
-    php_error_docref(NULL, E_WARNING, "FRAMPP opcode loader rejected protected script at stage %s", failure_stage);
+    php_error_docref(
+        NULL,
+        E_WARNING,
+        "FRAMPP opcode loader rejected protected script at stage %s source=%s artifact=%s",
+        failure_stage,
+        source != NULL ? source : "(unresolved)",
+        artifact_path != NULL ? artifact_path : "(unresolved)"
+    );
     zend_error(E_ERROR, "FRAMPP protected script is unavailable or does not match this runtime");
     op_array = NULL;
 
@@ -1045,7 +1070,9 @@ PHP_FUNCTION(frampp_opcode_verify)
             artifact_data + sizeof(header),
             (size_t)header.payload_size,
             &plain
-        ) == SUCCESS) {
+        ) == SUCCESS &&
+        header.payload_size >= FRAMPP_OPCACHE_SYSTEM_ID_OFFSET + 32 &&
+        memcmp(plain, "OPCACHE", 8) == 0) {
         ok = 1;
     }
 

@@ -156,6 +156,24 @@ assert_private_headers() {
 assert_private_headers http://127.0.0.1:8080/
 assert_private_headers http://127.0.0.1:8081/
 
+echo "=== static MIME and upload execution guards ==="
+printf 'body{color:#123456}\n' > apps/default/htdocs/static-smoke.css
+STATIC_HEADERS="$(curl -sS -D - -o var/static-smoke.css.body --max-time 15 http://127.0.0.1:8080/static-smoke.css || true)"
+if ! printf '%s\n' "$STATIC_HEADERS" | grep -Eiq '^Content-Type:[[:space:]]*text/css'; then
+  echo "STATIC_CSS_MIME_FAILED"; printf '%s\n' "$STATIC_HEADERS"; exit 1
+fi
+MISSING_STATIC_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8080/missing-smoke.css || true)"
+if [ "$MISSING_STATIC_STATUS" != "404" ]; then
+  echo "MISSING_STATIC_NOT_404 status=$MISSING_STATIC_STATUS"; exit 1
+fi
+mkdir -p apps/default/htdocs/uploads
+printf '<?php echo "UPLOAD_EXECUTED";\n' > apps/default/htdocs/uploads/exec-smoke.php
+UPLOAD_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8080/uploads/exec-smoke.php || true)"
+if [ "$UPLOAD_STATUS" != "404" ]; then
+  echo "UPLOAD_EXECUTION_NOT_BLOCKED status=$UPLOAD_STATUS"; exit 1
+fi
+echo "STATIC_MIME_OK UPLOAD_GUARD_OK"
+
 # Encrypted opcode: build one file, replace the source with a stub, then verify
 # that the Web SAPI executes the authenticated bytecode.
 cat > apps/default/htdocs/opcode-smoke.php <<'PHP'

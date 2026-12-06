@@ -114,6 +114,10 @@ final class SiteManager
         }
         if ($type === 'php') {
             $lines[] = '    route {';
+            $globalFile = $this->config->etcDir('global.caddy');
+            if (is_file($globalFile) && str_contains((string) file_get_contents($globalFile), '(frampp_route_guard)')) {
+                $lines[] = '        import frampp_route_guard';
+            }
             $lines[] = '        try_files {path} {path}/index.php index.php';
             $lines[] = '        @php path *.php';
             $lines[] = '        php @php';

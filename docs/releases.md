@@ -88,13 +88,16 @@ powershell -ExecutionPolicy Bypass -File installer/scripts/release.ps1 -Env wind
 pwsh -File installer/scripts/release.ps1 -Env linux-x86_64 -Publish
 ```
 
-CI 替代方案：推送 `v*` tag 时，Linux 包构建完成后自动上传到同名 Release，
-`docker` 作业还会构建并推送 Docker 镜像；也可在 workflow_dispatch 时传入
-`release_tag` 手动上传（`gh workflow run ci.yml -f release_tag=v0.7.1`）。
-CI alternative: pushing a `v*` tag builds the Linux package and uploads it to
-the release with the same name; the `docker` job also builds and pushes the
-Docker image. You can also pass `release_tag` on workflow_dispatch to upload
-manually (`gh workflow run ci.yml -f release_tag=v0.7.1`).
+CI 替代方案：推送 `v*` tag 后会构建 Windows x64、Linux x86_64 与
+Linux aarch64 三个安装包，创建或更新同名 GitHub Release，并上传
+`SHA256SUMS.txt`；`docker` 作业同时构建并推送多架构镜像。也可在
+workflow_dispatch 时传入 `release_tag` 手动上传 Linux 包
+（`gh workflow run ci.yml -f release_tag=v0.9.0`）。
+CI alternative: pushing a `v*` tag builds the Windows x64, Linux x86_64 and
+Linux aarch64 installers, creates or updates the GitHub Release, and uploads
+`SHA256SUMS.txt`; the `docker` jobs also build and push the multi-architecture
+image. You can also pass `release_tag` on workflow_dispatch to upload the Linux
+packages manually (`gh workflow run ci.yml -f release_tag=v0.9.0`).
 
 ## Docker 镜像 / Docker Image
 
@@ -458,12 +461,12 @@ FRAMPP 0.8.2 是 **Linux-only 临时预发布版本**：
 
 ```bash
 chmod +x frampp-0.9.0-linux-x86_64.run
-./frampp-0.9.0-linux-x86_64.run                 # 默认安装到 ~/frampp / installs to ~/frampp
-./frampp-0.9.0-linux-x86_64.run --prefix /opt/frampp   # 自定义目录 / custom directory
+sudo ./frampp-0.9.0-linux-x86_64.run             # 默认安装到 /opt/frampp / installs to /opt/frampp
+./frampp-0.9.0-linux-x86_64.run --prefix ~/frampp       # 非 root 目录 / non-root directory
 ./frampp-0.9.0-linux-x86_64.run --help           # 帮助 / help
 
-~/frampp/bin/frampp status        # 查看服务状态 / check status
-~/frampp/bin/uninstall            # 停止服务并可选清理数据 / stop services, optionally clean data
+/opt/frampp/bin/frampp status     # 查看服务状态 / check status
+/opt/frampp/bin/uninstall         # 停止服务并可选清理数据 / stop services, optionally clean data
 ```
 
 Linux 包自包含三件套二进制（FrankenPHP 静态构建、MySQL 8.0 glibc 2.17 裁剪版、Redis 官方源码静态编译），不依赖系统包管理器；运行时仅需常见工具（sh / tar / openssl 或 /dev/urandom）与 libaio（Debian/Ubuntu 需安装 libaio1）。

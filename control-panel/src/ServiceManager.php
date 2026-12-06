@@ -497,6 +497,7 @@ final class ServiceManager
         if (!is_file($exe)) {
             throw new \RuntimeException("缺少数据库可执行文件: $exe");
         }
+        $this->assertDbRuntimeDependencies($exe);
         $datadir = $this->config->varDir($meta['service']);
         $args = [
             '--no-defaults',
@@ -522,6 +523,53 @@ final class ServiceManager
             }
         }
         return $this->startDetached($exe, $args, $this->config->root, $meta['service']);
+    }
+
+    public function dbDoctor(): array
+    {
+        $meta = self::dbMeta();
+        $exe = $this->config->module($meta['module']) . DIRECTORY_SEPARATOR . 'bin'
+            . DIRECTORY_SEPARATOR . $this->exeName($meta['binary']);
+        $runtimeFile = $this->config->varDir('runtime.json');
+        $runtime = is_file($runtimeFile)
+            ? json_decode((string) file_get_contents($runtimeFile), true)
+            : [];
+        return [
+            'service' => $meta['service'],
+            'binary' => $exe,
+            'datadir' => $this->config->varDir($meta['service']),
+            'datadir_initialized' => is_file($this->config->varDir($meta['service']) . DIRECTORY_SEPARATOR . 'mysql.ibd'),
+            'runtime_db_initialized' => (bool) ($runtime['db_initialized'] ?? false),
+            'missing_libraries' => $this->missingDatabaseLibraries($exe),
+        ];
+    }
+
+    private function assertDbRuntimeDependencies(string $exe): void
+    {
+        $missing = $this->missingDatabaseLibraries($exe);
+        if ($missing === []) {
+            return;
+        }
+        throw new \RuntimeException(
+            '数据库缺少运行库 / database runtime libraries missing: ' . implode(', ', $missing)
+            . '。Ubuntu/Debian: apt install libaio1t64 libnuma1；RHEL: dnf install libaio numactl-libs'
+        );
+    }
+
+    /** @return list<string> */
+    private function missingDatabaseLibraries(string $exe): array
+    {
+        if (self::WINDOWS || !is_file($exe) || trim((string) shell_exec('command -v ldd 2>/dev/null')) === '') {
+            return [];
+        }
+        exec('ldd ' . escapeshellarg($exe) . ' 2>/dev/null', $lines);
+        $missing = [];
+        foreach ($lines as $line) {
+            if (preg_match('/^\s*(\S+)\s+.*not found/', $line, $m)) {
+                $missing[] = $m[1];
+            }
+        }
+        return array_values(array_unique($missing));
     }
 
     private function startRedis(): ?int

@@ -171,18 +171,6 @@ jobs:
           echo "Uploading $PKG to ${{ github.event.inputs.release_tag }}"
           gh release upload "${{ github.event.inputs.release_tag }}" "$PKG" --clobber
 
-      - name: Upload to GitHub Release (tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd dist/installer
-          PKG="$(ls frampp-*-linux-x86_64.run | head -n1)"
-          echo "Uploading $PKG to ${GITHUB_REF_NAME}"
-          gh release upload "${GITHUB_REF_NAME}" "$PKG" --clobber
-
   linux-package-aarch64:
     name: Linux package aarch64 (build + smoke)
     # GitHub 托管的原生 arm64 runner（公共仓库可用）；编译与 strip 均需目标架构工具链
@@ -269,18 +257,6 @@ jobs:
           PKG="$(ls frampp-*-linux-aarch64.run | head -n1)"
           echo "Uploading $PKG to ${{ github.event.inputs.release_tag }}"
           gh release upload "${{ github.event.inputs.release_tag }}" "$PKG" --clobber
-
-      - name: Upload to GitHub Release (tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd dist/installer
-          PKG="$(ls frampp-*-linux-aarch64.run | head -n1)"
-          echo "Uploading $PKG to ${GITHUB_REF_NAME}"
-          gh release upload "${GITHUB_REF_NAME}" "$PKG" --clobber
 
   docker:
     name: Docker image amd64 (build + smoke + push)
@@ -517,3 +493,81 @@ jobs:
             -t "$IMAGE:latest" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  windows-package:
+    name: Windows package (build)
+    runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.6"
+
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pwsh -NoProfile -File installer/scripts/build-installer.ps1 -Env windows-x64
+
+      - name: Upload Windows package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frampp-windows-x64
+          path: dist/installer/frampp-*-windows-x64.exe
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-package, linux-package-aarch64, windows-package]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frampp-*
+          path: dist/installer
+          merge-multiple: true
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist/installer
+          ls -l
+          sha256sum frampp-*-windows-x64.exe frampp-*-linux-x86_64.run \
+            frampp-*-linux-aarch64.run > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          VERSION="${TAG#v}"
+          NOTES="docs/release-notes-v${VERSION}.md"
+          ASSETS=(
+            dist/installer/frampp-"$VERSION"-windows-x64.exe
+            dist/installer/frampp-"$VERSION"-linux-x86_64.run
+            dist/installer/frampp-"$VERSION"-linux-aarch64.run
+            dist/installer/SHA256SUMS.txt
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          elif [[ -f "$NOTES" ]]; then
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --title "FRAMPP $VERSION" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --title "FRAMPP $VERSION" --generate-notes
+          fi

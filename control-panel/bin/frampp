@@ -8,12 +8,14 @@ require_once __DIR__ . '/../src/ProjectCreator.php';
 require_once __DIR__ . '/../src/ServiceManager.php';
 require_once __DIR__ . '/../src/AccessManager.php';
 require_once __DIR__ . '/../src/OpcodeProtector.php';
+require_once __DIR__ . '/../src/CapabilityManager.php';
 
 use Frampp\ControlPanel\Config;
 use Frampp\ControlPanel\ProjectCreator;
 use Frampp\ControlPanel\ServiceManager;
 use Frampp\ControlPanel\AccessManager;
 use Frampp\ControlPanel\OpcodeProtector;
+use Frampp\ControlPanel\CapabilityManager;
 
 $argv = $_SERVER['argv'] ?? [];
 $args = array_slice($argv, 1);
@@ -51,8 +53,10 @@ try {
         'new-project' => (new ProjectCreator($config))->create((string) ($args[1] ?? ''), (string) ($args[2] ?? 'minimal')),
         'ip-access' => self_ip_access($access, array_slice($args, 1)),
         'protect' => self_protect(new OpcodeProtector($config), array_slice($args, 1)),
+        'cap'    => self_cap(new CapabilityManager($config), array_slice($args, 1)),
+        'db'     => self_db($mgr, array_slice($args, 1)),
         default  => throw new \InvalidArgumentException(
-            "未知命令: $cmd（支持 status|start|stop|restart|cleanup|mode|logs|ports|version|new-project|ip-access|protect）"
+            "未知命令: $cmd（支持 status|start|stop|restart|cleanup|mode|logs|ports|version|new-project|ip-access|protect|cap|db）"
         ),
     };
 
@@ -112,7 +116,7 @@ function self_restart(ServiceManager $mgr, string $target): array
 
 function renderText(string $cmd, array $data): void
 {
-    if ($cmd === 'protect') {
+    if ($cmd === 'protect' || $cmd === 'cap' || $cmd === 'db') {
         echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), PHP_EOL;
         return;
     }
@@ -226,6 +230,24 @@ function self_protect(OpcodeProtector $protector, array $args): array
         default => throw new \InvalidArgumentException(
             "未知 protect 子命令: $sub（支持 status|build|pack|install|verify）"
         ),
+    };
+}
+
+function self_cap(CapabilityManager $manager, array $args): array
+{
+    return match ((string) ($args[0] ?? 'status')) {
+        'status' => $manager->status(),
+        'install' => $manager->install(),
+        'remove' => $manager->remove(),
+        default => throw new \InvalidArgumentException('用法: frampp cap [status|install|remove]'),
+    };
+}
+
+function self_db(ServiceManager $manager, array $args): array
+{
+    return match ((string) ($args[0] ?? 'status')) {
+        'status', 'doctor' => $manager->dbDoctor(),
+        default => throw new \InvalidArgumentException('用法: frampp db [status|doctor]'),
     };
 }
 

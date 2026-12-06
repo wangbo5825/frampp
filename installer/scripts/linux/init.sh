@@ -655,7 +655,9 @@ if [[ ! -f "$SYSTEMD_TPL" && -f "$ROOT/installer/runtime/frampp.service.template
     SYSTEMD_TPL="$ROOT/installer/runtime/frampp.service.template"
 fi
 if [[ -f "$SYSTEMD_TPL" ]]; then
-    sed "s|__FRAMPP_HOME__|$RUNTIME_DIR|g" \
+    sed -e "s|__FRAMPP_HOME__|$RUNTIME_DIR|g" \
+        -e "s|__FRAMPP_USER__|$(id -un)|g" \
+        -e "s|__FRAMPP_GROUP__|$(id -gn)|g" \
         "$SYSTEMD_TPL" \
         > "$RUNTIME_DIR/etc/frampp.service"
 fi
@@ -684,6 +686,22 @@ DB_INITIALIZED=0
 MYSQL_BIN="$RUNTIME_DIR/modules/mysql/bin"
 MYSQLD="$MYSQL_BIN/mysqld"
 FRANKENPHP_BIN="$RUNTIME_DIR/modules/frankenphp/frankenphp"
+
+check_mysql_dependencies() {
+    [[ -x "$MYSQLD" ]] || return 0
+    command -v ldd >/dev/null 2>&1 || return 0
+    local missing
+    missing="$(ldd "$MYSQLD" 2>/dev/null | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')"
+    if [[ -n "$missing" ]]; then
+        echo "ERROR: mysqld is missing runtime libraries: $missing" >&2
+        echo "Ubuntu/Debian: sudo apt install libaio1t64 libnuma1" >&2
+        echo "RHEL/Rocky/Alma: sudo dnf install libaio numactl-libs" >&2
+        echo "If only libaio.so.1t64 is present, create the compatibility link documented in docs/user/README.md." >&2
+        exit 1
+    fi
+}
+
+check_mysql_dependencies
 
 # 通过 PHP PDO（mysqlnd，走 unix socket）执行引导 SQL。
 # 避免依赖 mysql CLI 在新发行版缺 libtinfo.so.5 的问题；服务端本身不依赖 ncurses。
@@ -729,7 +747,9 @@ if [[ "$SKIP_DB_INIT" -eq 0 && -x "$MYSQLD" ]]; then
             --user="$(id -un)" \
             --log-error="$RUNTIME_DIR/logs/mysql-init.log" 2>&1 || \
             { cat "$RUNTIME_DIR/logs/mysql-init.log" 2>/dev/null || true; \
-              warn "mysqld --initialize-insecure failed / 初始化失败; see logs/mysql-init.log / 见日志"; }
+              echo "ERROR: mysqld --initialize-insecure failed / 初始化失败" >&2; \
+              echo "DATADIR=$DATADIR db_initialized=$DB_INITIALIZED" >&2; \
+              exit 1; }
     fi
 
     if [[ -d "$DATADIR/mysql" ]]; then

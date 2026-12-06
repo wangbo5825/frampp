@@ -66,6 +66,12 @@ typedef struct {
 #pragma pack(pop)
 
 static zend_op_array *(*frampp_original_compile_file)(zend_file_handle *, int) = NULL;
+#ifndef ZEND_WIN32
+static zend_bool frampp_compile_hook_installed = 0;
+# ifdef ZTS
+static MUTEX_T frampp_compile_hook_mutex;
+# endif
+#endif
 
 static const char *frampp_arch(void)
 {
@@ -1107,8 +1113,27 @@ PHP_MINIT_FUNCTION(frampp_opcode)
 {
     REGISTER_INI_ENTRIES();
 #ifndef ZEND_WIN32
-    frampp_original_compile_file = zend_compile_file;
-    zend_compile_file = frampp_compile_file;
+# ifdef ZTS
+    frampp_compile_hook_mutex = tsrm_mutex_alloc();
+# endif
+#endif
+    return SUCCESS;
+}
+
+PHP_RINIT_FUNCTION(frampp_opcode)
+{
+#ifndef ZEND_WIN32
+# ifdef ZTS
+    tsrm_mutex_lock(frampp_compile_hook_mutex);
+# endif
+    if (!frampp_compile_hook_installed) {
+        frampp_original_compile_file = zend_compile_file;
+        zend_compile_file = frampp_compile_file;
+        frampp_compile_hook_installed = 1;
+    }
+# ifdef ZTS
+    tsrm_mutex_unlock(frampp_compile_hook_mutex);
+# endif
 #endif
     return SUCCESS;
 }
@@ -1119,6 +1144,10 @@ PHP_MSHUTDOWN_FUNCTION(frampp_opcode)
     if (frampp_original_compile_file != NULL) {
         zend_compile_file = frampp_original_compile_file;
     }
+    frampp_compile_hook_installed = 0;
+# ifdef ZTS
+    tsrm_mutex_free(frampp_compile_hook_mutex);
+# endif
 #endif
     UNREGISTER_INI_ENTRIES();
     return SUCCESS;
@@ -1144,7 +1173,7 @@ zend_module_entry frampp_opcode_module_entry = {
     frampp_opcode_functions,
     PHP_MINIT(frampp_opcode),
     PHP_MSHUTDOWN(frampp_opcode),
-    NULL,
+    PHP_RINIT(frampp_opcode),
     NULL,
     PHP_MINFO(frampp_opcode),
     PHP_FRAMPP_OPCODE_VERSION,

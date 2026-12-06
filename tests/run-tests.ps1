@@ -231,6 +231,7 @@ Assert-True ($opcodeArtifactClass -match 'ext/frampp_opcode') "FRAMPP opcode hoo
 $opcodeCOld = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/frampp_opcode.c")
 Assert-True ($opcodeCOld -match 'VCWD_REALPATH\(expanded, resolved\)' -and $opcodeCOld -notmatch 'VCWD_REALPATH\([^,\n]+,\s*NULL\s*\)') "FRAMPP opcode realpath uses a PHP-provided output buffer"
 Assert-True ($opcodeCOld -notmatch 'requires Zend OPcache') "FRAMPP opcode startup does not emit a false OPcache warning"
+Assert-True ($opcodeCOld -match 'PHP_RINIT_FUNCTION\(frampp_opcode\)' -and $opcodeCOld -match 'frampp_compile_hook_installed') "FRAMPP opcode installs its compile hook after module startup"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
 Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"

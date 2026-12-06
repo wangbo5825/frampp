@@ -232,6 +232,9 @@ $opcodeCOld = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_
 Assert-True ($opcodeCOld -match 'VCWD_REALPATH\(expanded, resolved\)' -and $opcodeCOld -notmatch 'VCWD_REALPATH\([^,\n]+,\s*NULL\s*\)') "FRAMPP opcode realpath uses a PHP-provided output buffer"
 Assert-True ($opcodeCOld -notmatch 'requires Zend OPcache') "FRAMPP opcode startup does not emit a false OPcache warning"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
+$opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
+Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"
+Assert-True ($opcodeProtector -match '所有 PHP 文件均无法生成 opcode:\s*. \. \$reason') "Opcode builder reports the first skipped-file reason"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"
 $phpWrapper = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/runtime/bin/php")

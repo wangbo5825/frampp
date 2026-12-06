@@ -512,6 +512,6 @@ final class OpcodeProtector
 
     private function stub(): string
     {
-        return "<?php /* FRAMPP-OPC-STUB */\n";
+        return "<?php /* FRAMPP-OPC-STUB */ throw new RuntimeException('FRAMPP protected opcode failed to load');\n";
     }
 }

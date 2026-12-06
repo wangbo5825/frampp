@@ -35,7 +35,7 @@
 #define FRAMPP_OPCODE_MAGIC "FRAMPPOC"
 #define FRAMPP_OPCODE_FORMAT 1
 #define FRAMPP_OPCODE_ABI 1
-#define FRAMPP_OPCODE_STUB "<?php /* FRAMPP-OPC-STUB */\n"
+#define FRAMPP_OPCODE_STUB "<?php /* FRAMPP-OPC-STUB */ throw new RuntimeException('FRAMPP protected opcode failed to load');\n"
 #define FRAMPP_OPCODE_DEFAULT_MAX (256U * 1024U * 1024U)
 
 ZEND_DECLARE_MODULE_GLOBALS(frampp_opcode)
@@ -778,16 +778,30 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
                 }
                 failure_stage = "accel-load";
                 op_array = zend_accel_load_script(persistent_script, 1);
+                if (op_array != NULL) {
+                    unlink(bin_path);
+                    efree(bin_path);
+                    goto cleanup_return;
+                }
+            }
+
+            /*
+             * zend_file_cache_script_load() is an OPcache-internal fast path.
+             * OPcache's normal compile hook also establishes the locks,
+             * shared-memory protection and compiler context around the same
+             * native file-cache load.  Retry through that hook before failing
+             * so a private-API context mismatch cannot reject a valid .fpoc.
+             */
+            failure_stage = "opcache-native-load";
+            op_array = frampp_original_compile_file(file_handle, type);
+            if (bin_path != NULL) {
                 unlink(bin_path);
                 efree(bin_path);
-                if (op_array == NULL) {
-                    goto fallback_or_fail;
-                }
+                bin_path = NULL;
+            }
+            if (op_array != NULL) {
                 goto cleanup_return;
             }
-            unlink(bin_path);
-            efree(bin_path);
-            bin_path = NULL;
         }
     }
 

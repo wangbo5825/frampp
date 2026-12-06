@@ -51,7 +51,7 @@ apps/<app>/
 保护发布模式下应将业务 `.php` 替换为不包含业务逻辑的 stub：
 
 ```php
-<?php /* FRAMPP-OPC-STUB */
+<?php /* FRAMPP-OPC-STUB */ throw new RuntimeException('FRAMPP protected opcode failed to load');
 ```
 
 没有可用 opcode、也不是真实源码时，加载器拒绝执行并返回通用服务器错误。

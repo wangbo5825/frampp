@@ -133,7 +133,25 @@ jobs:
         shell: bash
         env:
           FRAMPP_REQUIRE_CPU_COMPAT: "1"
-        run: bash installer/scripts/linux/smoke-test.sh linux-x86_64 2.17 "$GITHUB_WORKSPACE"
+        run: |
+          set +e
+          bash installer/scripts/linux/smoke-test.sh linux-x86_64 2.17 "$GITHUB_WORKSPACE" 2>&1 \
+            | tee "$RUNNER_TEMP/frampp-smoke.log"
+          status="${PIPESTATUS[0]}"
+          if (( status != 0 )); then
+            diagnostics="$(grep -E '^OPCODE_|Fatal error|failed|rejected|stage|ERROR' "$RUNNER_TEMP/frampp-smoke.log" | tail -n 8 | tr '\n' ' ')"
+            diagnostics="${diagnostics//'%'/'%25'}"
+            diagnostics="${diagnostics//$'\r'/}"
+            diagnostics="${diagnostics//$'\n'/'%0A'}"
+            echo "::error title=Linux x86_64 smoke diagnostics::${diagnostics:-see runner log}"
+            {
+              echo '### Linux x86_64 smoke diagnostics'
+              echo '```text'
+              tail -n 80 "$RUNNER_TEMP/frampp-smoke.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
       - name: Upload Linux package artifact
         uses: actions/upload-artifact@v4
         with:
@@ -213,7 +231,25 @@ jobs:
 
       - name: Smoke test (extract + install + HTTP / MySQL / Redis)
         shell: bash
-        run: bash installer/scripts/linux/smoke-test.sh linux-aarch64 2.28 "$GITHUB_WORKSPACE"
+        run: |
+          set +e
+          bash installer/scripts/linux/smoke-test.sh linux-aarch64 2.28 "$GITHUB_WORKSPACE" 2>&1 \
+            | tee "$RUNNER_TEMP/frampp-smoke.log"
+          status="${PIPESTATUS[0]}"
+          if (( status != 0 )); then
+            diagnostics="$(grep -E '^OPCODE_|Fatal error|failed|rejected|stage|ERROR' "$RUNNER_TEMP/frampp-smoke.log" | tail -n 8 | tr '\n' ' ')"
+            diagnostics="${diagnostics//'%'/'%25'}"
+            diagnostics="${diagnostics//$'\r'/}"
+            diagnostics="${diagnostics//$'\n'/'%0A'}"
+            echo "::error title=Linux aarch64 smoke diagnostics::${diagnostics:-see runner log}"
+            {
+              echo '### Linux aarch64 smoke diagnostics'
+              echo '```text'
+              tail -n 80 "$RUNNER_TEMP/frampp-smoke.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
 
       - name: Upload Linux aarch64 package artifact
         uses: actions/upload-artifact@v4

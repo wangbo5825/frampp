@@ -169,7 +169,7 @@ OPCODE_VERIFY="$(
   ./bin/php -r '$s=frampp_opcode_verify(getenv("FRAMPP_OPCODE_ARTIFACT"), getenv("FRAMPP_OPCODE_SOURCE"), getenv("FRAMPP_OPCODE_KEY")); echo is_array($s) ? "OPCODE_VERIFY_OK" : "OPCODE_VERIFY_FAILED";' 2>&1
 )"
 OPCODE_MTIME="$(stat -c %Y apps/default/htdocs/opcode-smoke.php)"
-printf '<?php /* FRAMPP-OPC-STUB */\n' > apps/default/htdocs/opcode-smoke.php
+printf '<?php /* FRAMPP-OPC-STUB */ throw new RuntimeException("FRAMPP protected opcode failed to load");\n' > apps/default/htdocs/opcode-smoke.php
 touch -d "@$OPCODE_MTIME" apps/default/htdocs/opcode-smoke.php
 ./bin/frampp restart frankenphp >/dev/null
 OPCODE_HEADERS="$(curl -sS -D - -o /tmp/frampp-opcode-body --max-time 15 http://127.0.0.1:8080/opcode-smoke.php || true)"

@@ -87,11 +87,27 @@ if (-not (Test-Path -LiteralPath $iscc)) {
     Write-Step "安装 Inno Setup 到 $ToolsDir\inno"
     & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="$ToolsDir\inno"
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup 安装失败（可能需要管理员权限）" }
-    # 安装器可能在子进程中收尾，等待 ISCC.exe 出现
-    for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $iscc); $i++) {
+    # 安装器可能在子进程中收尾；必须等到编译器及 Setup.e32/e64
+    # 模板全部落盘，否则首次编译复制模板时可能失败。
+    $innoDir = Split-Path -Parent $iscc
+    $requiredInnoFiles = @(
+        $iscc,
+        (Join-Path $innoDir "Setup.e32"),
+        (Join-Path $innoDir "Setup.e64")
+    )
+    for ($i = 0; $i -lt 120; $i++) {
+        $ready = $true
+        foreach ($required in $requiredInnoFiles) {
+            if (-not (Test-Path -LiteralPath $required) -or (Get-Item -LiteralPath $required).Length -eq 0) {
+                $ready = $false
+                break
+            }
+        }
+        if ($ready) { break }
         Start-Sleep -Seconds 1
     }
-    if (-not (Test-Path -LiteralPath $iscc)) { throw "Inno Setup 安装后未找到 ISCC.exe" }
+    $missing = $requiredInnoFiles | Where-Object { -not (Test-Path -LiteralPath $_) }
+    if ($missing) { throw "Inno Setup 安装不完整，缺少: $($missing -join ', ')" }
 }
 
 # 4. 编译（产物命名：frampp-<version>-<env>.exe，v0.7.0 起简化，通道并入 Release note）

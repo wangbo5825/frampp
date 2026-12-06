@@ -247,6 +247,7 @@ Assert-True ($smokeLinux -match 'qemu-x86_64 -cpu SandyBridge') "Linux smoke tes
 Assert-True ($smokeLinux -match 'SCHEDULER_MULTI_JOB_OK') "Linux smoke test verifies independent scheduler jobs"
 Assert-True ($smokeLinux -match 'SCHEDULER_LEGACY_OK') "Linux smoke test verifies legacy scheduler compatibility"
 Assert-True ($smokeLinux -match 'HTTP_FINGERPRINT_OK') "Linux smoke test verifies response headers and generic errors"
+Assert-True ($smokeLinux -match 'server_line=.*server_line%.*\\r' -and $smokeLinux -match '\[ "\$server_line" != "Server: Caddy" \]') "Linux smoke test compares the neutral Server header after stripping CR"
 Assert-True ($smokeLinux -match 'PHP_FINGERPRINT_CONFIG_OK') "Linux smoke test verifies PHP privacy settings"
 $linuxInit = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/init.sh")
 Assert-True ($linuxInit -match 'pogo_scheduler v0\.2\.0') "Linux init documents scheduler 0.2.0"

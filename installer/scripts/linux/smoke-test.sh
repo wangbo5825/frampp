@@ -141,7 +141,8 @@ assert_private_headers() {
   local server_line
   headers="$(curl -sS -D - -o /dev/null --max-time 15 "$url" || true)"
   server_line="$(printf '%s\n' "$headers" | grep -Ei '^Server:' || true)"
-  if [ -n "$server_line" ] && ! printf '%s\n' "$server_line" | grep -Eiq '^Server:[[:space:]]*Caddy\r?$'; then
+  server_line="${server_line%$'\r'}"
+  if [ -n "$server_line" ] && [ "$server_line" != "Server: Caddy" ]; then
     echo "HTTP_SERVER_HEADER_NOT_NEUTRAL url=$url"
     printf '%s\n' "$server_line"
     exit 1

@@ -237,6 +237,7 @@ Assert-True ($opcodeCOld -match 'cache_lookup_path = zend_string_init\(source' -
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
 Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"
+Assert-True ($opcodeProtector -match 'opcache\.validate_timestamps=1') "Opcode builder records source timestamps in the file cache"
 Assert-True ($opcodeProtector -match '所有 PHP 文件均无法生成 opcode:\s*. \. \$reason') "Opcode builder reports the first skipped-file reason"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"

@@ -281,7 +281,7 @@ final class OpcodeProtector
             '-d', 'opcache.file_cache_only=1',
             '-d', 'opcache.file_cache_read_only=0',
             '-d', 'opcache.file_update_protection=0',
-            '-d', 'opcache.validate_timestamps=0',
+            '-d', 'opcache.validate_timestamps=1',
             '-d', 'frampp_opcode.enable=0',
             '-d', 'frampp_opcode.cache_dir=' . $cache,
             $helper,

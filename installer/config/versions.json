@@ -10,7 +10,7 @@
       "version": "1.14.1",
       "phpVersion": "8.6.0",
       "url": "https://github.com/php/frankenphp/releases/download/v1.14.1/frankenphp-windows-x86_64.zip",
-      "sha256": "D346EC212D4055A5065D3EF8A352D5BB927B9EBA299EA0F8E4023F0256A5E088",
+      "sha256": "1D5CAED5F037D1DB28D884CF6B5EC1EB8B9DF16B9451B4AFA1C8D93C4F040ACD",
       "cacheFile": "frankenphp-windows-x86_64.zip",
       "kind": "zip",
       "installDir": "modules/frankenphp"

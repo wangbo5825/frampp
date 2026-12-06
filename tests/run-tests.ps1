@@ -233,6 +233,7 @@ Assert-True ($opcodeCOld -match 'VCWD_REALPATH\(expanded, resolved\)' -and $opco
 Assert-True ($opcodeCOld -notmatch 'requires Zend OPcache') "FRAMPP opcode startup does not emit a false OPcache warning"
 Assert-True ($opcodeCOld -match 'PHP_RINIT_FUNCTION\(frampp_opcode\)' -and $opcodeCOld -match 'frampp_compile_hook_installed') "FRAMPP opcode installs its compile hook after module startup"
 Assert-True ($opcodeCOld -match 'failure_stage' -and $opcodeCOld -match 'FRAMPP opcode loader rejected protected script at stage') "FRAMPP opcode loader reports the failed loading stage"
+Assert-True ($opcodeCOld -match 'cache_lookup_path = zend_string_init\(source' -and $opcodeCOld -match 'file_handle->opened_path = cache_lookup_path') "FRAMPP opcode loader resolves the OPcache cache path from the canonical source"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
 Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"

@@ -764,7 +764,14 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
                 goto fallback_or_fail;
             }
             failure_stage = "opcache-load";
-            persistent_script = zend_file_cache_script_load(file_handle);
+            {
+                zend_string *compile_path = file_handle->opened_path;
+                zend_string *cache_lookup_path = zend_string_init(source, strlen(source), 0);
+                file_handle->opened_path = cache_lookup_path;
+                persistent_script = zend_file_cache_script_load(file_handle);
+                file_handle->opened_path = compile_path;
+                zend_string_release(cache_lookup_path);
+            }
             if (persistent_script != NULL) {
                 if (file_handle->opened_path != NULL) {
                     zend_hash_add_empty_element(&EG(included_files), file_handle->opened_path);

@@ -103,9 +103,7 @@ jobs:
           path: |
             dist/binaries
             dist/tools
-          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2
-          restore-keys: |
-            linux-build-
+          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2-cache2
 
       - name: Install Linux build dependencies (Redis / UPX / MySQL runtime)
         shell: bash
@@ -130,14 +128,13 @@ jobs:
           pwsh -NoProfile -File installer/scripts/build-linux-package.ps1 -Env linux-x86_64
 
       - name: Save Linux build artifacts
-        if: always()
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
             dist/binaries
             dist/tools
-          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2
+          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2-cache2
 
       - name: Smoke test (extract + install + HTTP / MySQL / Redis)
         shell: bash
@@ -215,9 +212,7 @@ jobs:
           path: |
             dist/binaries
             dist/tools
-          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic
-          restore-keys: |
-            linux-aarch64-build-
+          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic-cache2
 
       - name: Build Linux package (versions-linux-aarch64.json)
         shell: pwsh
@@ -228,14 +223,13 @@ jobs:
           pwsh -NoProfile -File installer/scripts/build-linux-package.ps1 -Env linux-aarch64
 
       - name: Save Linux aarch64 build artifacts
-        if: always()
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
             dist/binaries
             dist/tools
-          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic
+          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic-cache2
 
       - name: Smoke test (extract + install + HTTP / MySQL / Redis)
         shell: bash

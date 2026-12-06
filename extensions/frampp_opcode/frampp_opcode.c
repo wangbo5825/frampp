@@ -1107,9 +1107,6 @@ PHP_MINIT_FUNCTION(frampp_opcode)
 {
     REGISTER_INI_ENTRIES();
 #ifndef ZEND_WIN32
-    if (zend_get_module_started("Zend OPcache") != SUCCESS) {
-        php_error_docref(NULL, E_WARNING, "FRAMPP opcode loader requires Zend OPcache");
-    }
     frampp_original_compile_file = zend_compile_file;
     zend_compile_file = frampp_compile_file;
 #endif

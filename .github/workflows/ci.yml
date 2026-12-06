@@ -129,6 +129,16 @@ jobs:
         run: |
           pwsh -NoProfile -File installer/scripts/build-linux-package.ps1 -Env linux-x86_64
 
+      - name: Save Linux build artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dist/binaries
+            dist/tools
+          key: linux-build-${{ hashFiles('installer/config/versions-linux-x86_64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-x86-64-v2
+
       - name: Smoke test (extract + install + HTTP / MySQL / Redis)
         shell: bash
         env:
@@ -216,6 +226,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pwsh -NoProfile -File installer/scripts/build-linux-package.ps1 -Env linux-aarch64
+
+      - name: Save Linux aarch64 build artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dist/binaries
+            dist/tools
+          key: linux-aarch64-build-${{ hashFiles('installer/config/versions-linux-aarch64.json', 'installer/scripts/linux/build-frankenphp.sh', 'installer/scripts/linux/build-frankenphp-musl.sh', 'extensions/frampp_opcode/**') }}-cpu-generic
 
       - name: Smoke test (extract + install + HTTP / MySQL / Redis)
         shell: bash

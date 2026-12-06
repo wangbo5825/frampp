@@ -16,7 +16,8 @@ FRAMPP 0.9.0 在 Linux x86_64 / aarch64 构建中加入 `frampp_opcode` 加载�
 - Linux `x86_64` / `aarch64`
 - 不支持 Windows
 
-`.fpoc` 与 `.far` 精确绑定 FRAMPP 版本、PHP system ID、加载器 ABI 和架构。
+`.fpoc` 与 `.far` 精确绑定 FRAMPP/PHP 版本、加载器 ABI、架构、路径和构建 ID；
+CLI 与 Web SAPI 的 PHP system ID 差异会在认证后适配到临时 OPcache payload。
 PHP 补丁升级、FrankenPHP 升级或 FRAMPP 重新构建后必须重新生成。
 
 产物还绑定生成时的应用绝对路径。Linux 默认安装目录 `/opt/frampp` 可直接分发；

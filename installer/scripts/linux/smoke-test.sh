@@ -368,7 +368,8 @@ CADDY
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/18090) 2>/dev/null && break; sleep 1; done
 ERROR_HEADERS="$(curl -sS -D - -o var/generic-error.body --max-time 15 http://127.0.0.1:18090/ || true)"
 ERROR_SERVER="$(printf '%s\n' "$ERROR_HEADERS" | grep -Ei '^Server:' || true)"
-if [ -n "$ERROR_SERVER" ] && ! printf '%s\n' "$ERROR_SERVER" | grep -Eiq '^Server:[[:space:]]*Caddy\r?$'; then
+ERROR_SERVER="${ERROR_SERVER%$'\r'}"
+if [ -n "$ERROR_SERVER" ] && [ "$ERROR_SERVER" != "Server: Caddy" ]; then
   echo "ERROR_SERVER_HEADER_NOT_NEUTRAL"; printf '%s\n' "$ERROR_SERVER"; exit 1
 fi
 if printf '%s\n' "$ERROR_HEADERS" | grep -Eiq '^(X-Powered-By|X-Powered-By-PHP|Via):'; then

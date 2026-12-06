@@ -509,9 +509,10 @@
   和独立 PHP CLI。构建由 static-php-cli `custom-local` 引入，扩展依赖 OPcache
   并必须在 OPcache 之后初始化。
 - **产物格式**：生成器调用同版本 PHP 的 `opcache_compile_file()` 生成原生
-  OPcache `.bin`，再使用 AES-256-GCM 封装为 `.fpoc`。header 绑定 FRAMPP 版本、
-  PHP 版本、Zend system ID、架构、格式版本、加载器 ABI、源码路径哈希和
-  build ID；不自行维护易变的 `zend_op_array` 序列化格式。
+  OPcache `.bin`，再使用 AES-256-GCM 封装为 `.fpoc`。header 绑定 FRAMPP/PHP
+  版本、架构、格式版本、加载器 ABI、源码路径哈希和 build ID；不自行维护易变
+  的 `zend_op_array` 序列化格式。CLI 与 Web SAPI 的 Zend system ID 差异在
+  AES-GCM 认证成功后适配到解密临时 payload，确保同构建内两种 SAPI 均可加载。
 - **加载模型**：加载器在 `zend_compile_file` 前识别应用目录中的 `.fpoc`，
   对比源码 mtime / size 后解密到 `var/opcache` 的 OPcache 临时路径，调用
   OPcache 的 file-cache 反序列化函数加载 op_array，并立即删除临时 `.bin`。

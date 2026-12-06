@@ -228,6 +228,8 @@ Assert-True ($opcodeRegistry -match '(?m)^artifact:\s*$' -and $opcodeRegistry -m
 $opcodeArtifactClass = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/src/FramppOpcodeArtifact.php")
 Assert-True ($opcodeArtifactClass -match "AfterSourceExtract\('php-src'\)") "FRAMPP opcode artifact class hooks PHP source extraction"
 Assert-True ($opcodeArtifactClass -match 'ext/frampp_opcode') "FRAMPP opcode hook installs the extension into php-src/ext"
+$opcodeCOld = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_opcode/frampp_opcode.c")
+Assert-True ($opcodeCOld -match 'VCWD_REALPATH\(expanded, resolved\)' -and $opcodeCOld -notmatch 'VCWD_REALPATH\([^,\n]+,\s*NULL\s*\)') "FRAMPP opcode realpath uses a PHP-provided output buffer"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $buildFrankenPHPMusl = Get-Content -Raw -LiteralPath (Join-Path $Root "installer/scripts/linux/build-frankenphp-musl.sh")
 Assert-True ($buildFrankenPHPMusl -match 'FRAMPP_SCHEDULER_REF:-2c8552504066cd276b704b7e6cc357405ef1b84b') "Docker build wrapper passes scheduler v0.2.0 override"

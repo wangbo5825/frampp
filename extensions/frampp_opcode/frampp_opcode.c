@@ -103,7 +103,7 @@ static char *frampp_strndup(const char *start, size_t len)
 static char *frampp_absolute_path(zend_string *path)
 {
     char *expanded;
-    char *real;
+    char resolved[MAXPATHLEN];
 
     if (path == NULL || ZSTR_LEN(path) == 0) {
         return NULL;
@@ -112,10 +112,9 @@ static char *frampp_absolute_path(zend_string *path)
     if (expanded == NULL) {
         return NULL;
     }
-    real = VCWD_REALPATH(expanded, NULL);
-    if (real != NULL) {
+    if (VCWD_REALPATH(expanded, resolved) != NULL) {
         efree(expanded);
-        return real;
+        return estrdup(resolved);
     }
     return expanded;
 }

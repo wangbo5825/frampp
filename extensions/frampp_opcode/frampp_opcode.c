@@ -719,6 +719,7 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
     frampp_opcode_header header;
     zend_persistent_script *persistent_script;
     zend_op_array *op_array = NULL;
+    const char *failure_stage = "artifact";
     int has_artifact = 0;
     int has_real_source = 0;
 
@@ -737,6 +738,7 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
     has_real_source = stat(source, &source_stat) == 0 && !frampp_is_stub(source);
     if (frampp_app_paths(source, &runtime_root, &app_root, &relative, &artifact_path, &key_path, &version_path) != SUCCESS ||
         frampp_read_version(version_path, version) != SUCCESS) {
+        failure_stage = "metadata";
         goto fallback_or_fail;
     }
 
@@ -750,23 +752,30 @@ static zend_op_array *frampp_compile_file(zend_file_handle *file_handle, int typ
     }
 
     if (has_artifact) {
+        failure_stage = "decrypt";
         if (frampp_artifact_to_bin(artifact_path, source, version, &bin_path) == SUCCESS) {
             if (frampp_ensure_stub(source, header.source_mtime) != SUCCESS ||
                 (file_handle->opened_path == NULL &&
                  (zend_stream_open_function == NULL || zend_stream_open_function(file_handle) != SUCCESS))) {
+                failure_stage = "open-stub";
                 unlink(bin_path);
                 efree(bin_path);
                 bin_path = NULL;
                 goto fallback_or_fail;
             }
+            failure_stage = "opcache-load";
             persistent_script = zend_file_cache_script_load(file_handle);
             if (persistent_script != NULL) {
                 if (file_handle->opened_path != NULL) {
                     zend_hash_add_empty_element(&EG(included_files), file_handle->opened_path);
                 }
+                failure_stage = "accel-load";
                 op_array = zend_accel_load_script(persistent_script, 1);
                 unlink(bin_path);
                 efree(bin_path);
+                if (op_array == NULL) {
+                    goto fallback_or_fail;
+                }
                 goto cleanup_return;
             }
             unlink(bin_path);
@@ -789,6 +798,7 @@ fallback_or_fail:
         op_array = frampp_original_compile_file(file_handle, type);
         goto cleanup_return;
     }
+    php_error_docref(NULL, E_WARNING, "FRAMPP opcode loader rejected protected script at stage %s", failure_stage);
     zend_error(E_ERROR, "FRAMPP protected script is unavailable or does not match this runtime");
     op_array = NULL;
 

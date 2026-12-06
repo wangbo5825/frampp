@@ -232,6 +232,7 @@ $opcodeCOld = Get-Content -Raw -LiteralPath (Join-Path $Root "extensions/frampp_
 Assert-True ($opcodeCOld -match 'VCWD_REALPATH\(expanded, resolved\)' -and $opcodeCOld -notmatch 'VCWD_REALPATH\([^,\n]+,\s*NULL\s*\)') "FRAMPP opcode realpath uses a PHP-provided output buffer"
 Assert-True ($opcodeCOld -notmatch 'requires Zend OPcache') "FRAMPP opcode startup does not emit a false OPcache warning"
 Assert-True ($opcodeCOld -match 'PHP_RINIT_FUNCTION\(frampp_opcode\)' -and $opcodeCOld -match 'frampp_compile_hook_installed') "FRAMPP opcode installs its compile hook after module startup"
+Assert-True ($opcodeCOld -match 'failure_stage' -and $opcodeCOld -match 'FRAMPP opcode loader rejected protected script at stage') "FRAMPP opcode loader reports the failed loading stage"
 Assert-True (Test-Path -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")) "Opcode protector CLI class exists"
 $opcodeProtector = Get-Content -Raw -LiteralPath (Join-Path $Root "control-panel/src/OpcodeProtector.php")
 Assert-True ($opcodeProtector -match 'opcache\.file_update_protection=0') "Opcode builder disables OPcache file update protection"
@@ -247,6 +248,7 @@ Assert-True ($smokeLinux -match 'FRANKENPHP_VERSION_UNSAFE' -and $smokeLinux -ma
 Assert-True ($smokeLinux -match 'OPCODE_LOADER_NOT_LOADED' -and $smokeLinux -match 'frampp_opcode_status') "Linux smoke test verifies the opcode loader"
 Assert-True ($smokeLinux -match 'OPCODE_EXECUTION_OK' -and $smokeLinux -match 'protect build') "Linux smoke test executes an opcode-only stub"
 Assert-True ($smokeLinux -match 'OPCODE_CLI=' -and $smokeLinux -match 'logs/frankenphp.err.log') "Linux opcode smoke failure reports CLI and server diagnostics"
+Assert-True ($smokeLinux -match 'OPCODE_VERIFY_OK' -and $smokeLinux -match 'OPCODE_VERIFY_FAILED') "Linux opcode smoke verifies the encrypted artifact before execution"
 Assert-True ($smokeLinux -match 'PT_INTERP / DT_NEEDED') "Linux smoke test accepts static-PIE and checks ELF dependencies"
 Assert-True ($smokeLinux -match 'qemu-x86_64 -cpu SandyBridge') "Linux smoke test runs under a Sandy Bridge CPU model"
 Assert-True ($smokeLinux -match 'SCHEDULER_MULTI_JOB_OK') "Linux smoke test verifies independent scheduler jobs"

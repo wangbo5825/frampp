@@ -162,6 +162,12 @@ cat > apps/default/htdocs/opcode-smoke.php <<'PHP'
 <?php echo 'OPCODE_SMOKE_OK';
 PHP
 ./bin/frampp protect build --app default --path htdocs/opcode-smoke.php >/dev/null
+OPCODE_VERIFY="$(
+  FRAMPP_OPCODE_ARTIFACT="$PWD/apps/default/var/opcode/artifacts/htdocs/opcode-smoke.php.fpoc" \
+  FRAMPP_OPCODE_SOURCE="$PWD/apps/default/htdocs/opcode-smoke.php" \
+  FRAMPP_OPCODE_KEY="$PWD/apps/default/var/opcode/opcode.key" \
+  ./bin/php -r '$s=frampp_opcode_verify(getenv("FRAMPP_OPCODE_ARTIFACT"), getenv("FRAMPP_OPCODE_SOURCE"), getenv("FRAMPP_OPCODE_KEY")); echo is_array($s) ? "OPCODE_VERIFY_OK" : "OPCODE_VERIFY_FAILED";' 2>&1
+)"
 OPCODE_MTIME="$(stat -c %Y apps/default/htdocs/opcode-smoke.php)"
 printf '<?php /* FRAMPP-OPC-STUB */\n' > apps/default/htdocs/opcode-smoke.php
 touch -d "@$OPCODE_MTIME" apps/default/htdocs/opcode-smoke.php
@@ -171,7 +177,7 @@ OPCODE_CLI="$(./bin/php apps/default/htdocs/opcode-smoke.php 2>&1 || true)"
 OPCODE_BODY="$(cat /tmp/frampp-opcode-body 2>/dev/null || true)"
 rm -f /tmp/frampp-opcode-body
 if [ "$OPCODE_BODY" != "OPCODE_SMOKE_OK" ]; then
-  echo "OPCODE_EXECUTION_FAILED body=$OPCODE_BODY cli=$OPCODE_CLI"
+  echo "OPCODE_EXECUTION_FAILED body=$OPCODE_BODY cli=$OPCODE_CLI verify=$OPCODE_VERIFY"
   printf '%s\n' "$OPCODE_HEADERS"
   tail -n 100 logs/frankenphp.err.log 2>/dev/null || true
   exit 1

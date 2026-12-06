@@ -246,6 +246,7 @@ Assert-True ($smokeLinux -match 'PHP_FULL.*!=.*8\.6\.0' -or $smokeLinux -match '
 Assert-True ($smokeLinux -match 'FRANKENPHP_VERSION_UNSAFE' -and $smokeLinux -match '1\.14\.1') "Linux smoke test asserts FrankenPHP 1.14.1"
 Assert-True ($smokeLinux -match 'OPCODE_LOADER_NOT_LOADED' -and $smokeLinux -match 'frampp_opcode_status') "Linux smoke test verifies the opcode loader"
 Assert-True ($smokeLinux -match 'OPCODE_EXECUTION_OK' -and $smokeLinux -match 'protect build') "Linux smoke test executes an opcode-only stub"
+Assert-True ($smokeLinux -match 'OPCODE_CLI=' -and $smokeLinux -match 'logs/frankenphp.err.log') "Linux opcode smoke failure reports CLI and server diagnostics"
 Assert-True ($smokeLinux -match 'PT_INTERP / DT_NEEDED') "Linux smoke test accepts static-PIE and checks ELF dependencies"
 Assert-True ($smokeLinux -match 'qemu-x86_64 -cpu SandyBridge') "Linux smoke test runs under a Sandy Bridge CPU model"
 Assert-True ($smokeLinux -match 'SCHEDULER_MULTI_JOB_OK') "Linux smoke test verifies independent scheduler jobs"

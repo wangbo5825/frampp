@@ -166,9 +166,15 @@ OPCODE_MTIME="$(stat -c %Y apps/default/htdocs/opcode-smoke.php)"
 printf '<?php /* FRAMPP-OPC-STUB */\n' > apps/default/htdocs/opcode-smoke.php
 touch -d "@$OPCODE_MTIME" apps/default/htdocs/opcode-smoke.php
 ./bin/frampp restart frankenphp >/dev/null
-OPCODE_BODY="$(curl -sS --max-time 15 http://127.0.0.1:8080/opcode-smoke.php || true)"
+OPCODE_HEADERS="$(curl -sS -D - -o /tmp/frampp-opcode-body --max-time 15 http://127.0.0.1:8080/opcode-smoke.php || true)"
+OPCODE_CLI="$(./bin/php apps/default/htdocs/opcode-smoke.php 2>&1 || true)"
+OPCODE_BODY="$(cat /tmp/frampp-opcode-body 2>/dev/null || true)"
+rm -f /tmp/frampp-opcode-body
 if [ "$OPCODE_BODY" != "OPCODE_SMOKE_OK" ]; then
-  echo "OPCODE_EXECUTION_FAILED body=$OPCODE_BODY"; exit 1
+  echo "OPCODE_EXECUTION_FAILED body=$OPCODE_BODY cli=$OPCODE_CLI"
+  printf '%s\n' "$OPCODE_HEADERS"
+  tail -n 100 logs/frankenphp.err.log 2>/dev/null || true
+  exit 1
 fi
 rm -f \
   apps/default/htdocs/opcode-smoke.php \
